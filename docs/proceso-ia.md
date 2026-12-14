@@ -1,6 +1,6 @@
-# Proceso de desarrollo con IA — DAM Pool
+# Proceso de desarrollo con IA — Hundir la Flota (dam-pool)
 
-Este documento registra únicamente las acciones, decisiones y pruebas que se han ejecutado realmente en la Etapa 1 del proyecto.
+Este documento registra únicamente las acciones, decisiones y pruebas que se han ejecutado realmente a lo largo de las distintas fases del proyecto.
 
 ## Etapa 1: Conexión, salas y lobby
 
@@ -126,11 +126,21 @@ El usuario indicó sustituir el proyecto de billar por **Hundir la Flota**, reut
 - **Estados finales (`client/src/App.tsx`):**
   - En estado de cancelación también se conserva `lastGameId` para poder consultar `/api/games/:gameId/result` antes de volver a la sala.
 
-### 2. Resumen de qué está probado y qué sigue pendiente
+### 2. Comprobaciones finales realizadas
+- Se completó una partida hasta la victoria.
+- Se comprobó la revancha y que al terminar se muestran los dos tableros revelados.
+- Se consultaron los endpoints de la partida (`/api/games/:gameId`) y del resultado (`/api/games/:gameId/result`).
+- Se probó con un compañero desde otro ordenador conectado a la **misma red WiFi** y la partida funcionó correctamente (prueba realizada dentro de la misma WiFi, no desde redes distintas).
+
+### 3. Resumen final: qué está probado y qué sigue pendiente
 - **Probado en tests automatizados (`npm --prefix server test`):** **3 archivos, 19 tests aprobados** (`lobbyManager.test.ts` 8, `fleetGame.test.ts` 7, `apiGames.test.ts` 4).
-- **Compilación (`npm --prefix server run build` y `npm --prefix client run build`):** ambos compilan sin errores tras los últimos cambios.
+- **Compilación (`npm --prefix server run build` y `npm --prefix client run build`):** ambos compilan sin errores.
 - **Probado manualmente en dos pestañas locales:** partida 1 contra 1 (mismo disparo visible, submarino hundido y cambio de turno).
-- **Pendiente de probar:** partida completa hasta la victoria en navegador, revancha, consulta directa de los endpoints en navegador, prueba en móvil real y prueba desde varios ordenadores.
+- **Probado manualmente entre dos ordenadores en la misma WiFi:** partida completa hasta la victoria, revelación de ambos tableros al acabar, revancha y consulta de los endpoints de partida y resultado.
+- **Pendiente de probar:**
+  - Comprobación en un dispositivo móvil real.
+  - Prueba desde redes distintas (fuera de la misma WiFi).
+  - Prueba manual completa de 2 contra 2 con 4 jugadores reales.
 
 ---
 
