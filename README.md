@@ -37,6 +37,22 @@ Abre dos terminales en la carpeta raíz `dam-pool`:
 
 Abre `http://localhost:5173` en dos pestañas del navegador para probar una partida 1v1 en local.
 
+## Cómo probar desde otro ordenador en la misma WiFi
+
+1. Arranca el servidor y el cliente en el ordenador anfitrión:
+   ```bash
+   npm run dev:server
+   npm run dev:client
+   ```
+   Tanto Vite (`host: true` en puerto `5173`) como Express/Socket.IO (`0.0.0.0` en puerto `3001`) aceptan conexiones desde la red local.
+2. Averigua la IP local del ordenador anfitrión en Windows ejecutando `ipconfig` (busca **Dirección IPv4**, por ejemplo `192.168.1.35`).
+3. En el **segundo ordenador** (conectado a la misma WiFi), abre en el navegador:
+   ```text
+   http://<IP-DEL-ORDENADOR-ANFITRION>:5173
+   ```
+   (Por ejemplo: `http://192.168.1.35:5173`). El cliente de Socket.IO se conectará automáticamente a ese mismo host y Vite reenviará `/socket.io` y `/api` al servidor en el puerto `3001`.
+4. Si el segundo ordenador no puede cargar la página, comprueba que el Firewall de Windows del ordenador anfitrión permite el tráfico entrante en el puerto TCP `5173` (y `3001` si se consulta directamente).
+
 ## Pruebas automatizadas y estado de verificación
 
 ```bash

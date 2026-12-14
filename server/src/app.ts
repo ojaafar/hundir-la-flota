@@ -10,9 +10,9 @@ export interface ServerContext {
   gamesById: Map<string, FleetMatch>;
 }
 
-export function createApp(clientOrigin = 'http://localhost:5173'): ServerContext {
+export function createApp(clientOrigin?: string | boolean): ServerContext {
   const app = express();
-  app.use(cors({ origin: clientOrigin }));
+  app.use(cors({ origin: clientOrigin ?? true }));
   app.use(express.json());
 
   const lobbyManager = new LobbyManager();

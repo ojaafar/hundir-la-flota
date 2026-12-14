@@ -4,7 +4,7 @@ import { createApp } from './app.js';
 import { registerSocketHandlers } from './socketHandlers.js';
 
 const PORT = Number(process.env.PORT) || 3001;
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || true;
 
 const { app, lobbyManager, gamesById } = createApp(CLIENT_ORIGIN);
 const server = http.createServer(app);
@@ -17,6 +17,6 @@ const io = new Server(server, {
 
 registerSocketHandlers(io, lobbyManager, gamesById);
 
-server.listen(PORT, () => {
-  console.log(`Servidor Hundir la Flota escuchando en http://localhost:${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Servidor Hundir la Flota escuchando en http://0.0.0.0:${PORT}`);
 });
