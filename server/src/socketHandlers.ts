@@ -1,6 +1,7 @@
 import { Server, Socket } from 'socket.io';
+import { createFleetMatch, getPlayerGameView } from './fleetGame.js';
 import { LobbyManager } from './lobbyManager.js';
-import { ActionResult, TeamId } from './types.js';
+import { ActionResult, FleetMatch, TeamId } from './types.js';
 
 interface CreateRoomPayload {
   playerName: string;
@@ -19,6 +20,8 @@ interface SwitchTeamPayload {
 type AckCallback = (response: ActionResult) => void;
 
 export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): void {
+  const matches = new Map<string, FleetMatch>();
+
   io.on('connection', (socket: Socket) => {
     socket.on('room:create', (payload: CreateRoomPayload, callback?: AckCallback) => {
       const result = lobbyManager.createRoom(
@@ -74,7 +77,15 @@ export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): 
       const result = lobbyManager.startGame(socket.id);
 
       if (result.ok && result.room) {
+        const match = createFleetMatch(result.room.code);
+        matches.set(result.room.code, match);
+
         io.to(result.room.code).emit('room:updated', result.room);
+
+        for (const player of result.room.players) {
+          const playerView = getPlayerGameView(match, player.team);
+          io.to(player.id).emit('game:state', playerView);
+        }
       }
 
       callback?.(result);
@@ -84,6 +95,9 @@ export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): 
       const { roomCode, updatedRoom } = lobbyManager.handleLeaveOrDisconnect(socket.id);
       if (roomCode) {
         socket.leave(roomCode);
+        if (!updatedRoom || updatedRoom.status === 'cancelled') {
+          matches.delete(roomCode);
+        }
         if (updatedRoom) {
           io.to(roomCode).emit('room:updated', updatedRoom);
         }

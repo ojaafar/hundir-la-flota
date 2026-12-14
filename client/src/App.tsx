@@ -1,6 +1,70 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, Fragment, useEffect, useState } from 'react';
 import { socket } from './socket';
-import { ActionResult, Player, RoomView, TeamId } from './types';
+import {
+  ActionResult,
+  OpponentCellState,
+  OwnCellState,
+  Player,
+  PlayerGameView,
+  RoomView,
+  TeamId
+} from './types';
+
+const ROW_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+function getCellSymbol(state: OwnCellState | OpponentCellState): string {
+  if (state === 'hit') return 'X';
+  if (state === 'sunk') return '#';
+  if (state === 'miss') return '·';
+  return '';
+}
+
+function FleetBoard({
+  title,
+  subtitle,
+  board,
+  team
+}: {
+  title: string;
+  subtitle: string;
+  board: (OwnCellState | OpponentCellState)[][];
+  team: TeamId;
+}) {
+  return (
+    <section className="board-card">
+      <div className="board-header">
+        <h3 className={team === 'A' ? 'team-title-a' : 'team-title-b'}>{title}</h3>
+        <span className="hint-text" style={{ margin: 0 }}>
+          {subtitle}
+        </span>
+      </div>
+
+      <div className="board-grid" role="grid" aria-label={title}>
+        <div className="board-axis" />
+        {Array.from({ length: board.length }, (_, col) => (
+          <div key={`col-${col}`} className="board-axis">
+            {col + 1}
+          </div>
+        ))}
+
+        {board.map((row, rowIdx) => (
+          <Fragment key={`row-${rowIdx}`}>
+            <div className="board-axis">{ROW_LABELS[rowIdx] ?? rowIdx + 1}</div>
+            {row.map((cell, colIdx) => (
+              <div
+                key={`cell-${rowIdx}-${colIdx}`}
+                className={`board-cell cell-${cell}`}
+                title={`${ROW_LABELS[rowIdx] ?? rowIdx + 1}${colIdx + 1}`}
+              >
+                {getCellSymbol(cell)}
+              </div>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function TeamPanel({
   team,
@@ -64,6 +128,7 @@ export function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [socketId, setSocketId] = useState<string | undefined>(socket.id);
   const [room, setRoom] = useState<RoomView | null>(null);
+  const [gameState, setGameState] = useState<PlayerGameView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [playerName, setPlayerName] = useState('');
@@ -81,20 +146,30 @@ export function App() {
       setConnected(false);
       setSocketId(undefined);
       setRoom(null);
+      setGameState(null);
     };
 
     const onRoomUpdated = (updatedRoom: RoomView) => {
       setRoom(updatedRoom);
+      if (updatedRoom.status !== 'playing') {
+        setGameState(null);
+      }
+    };
+
+    const onGameState = (nextGameState: PlayerGameView) => {
+      setGameState(nextGameState);
     };
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:updated', onRoomUpdated);
+    socket.on('game:state', onGameState);
 
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('room:updated', onRoomUpdated);
+      socket.off('game:state', onGameState);
     };
   }, []);
 
@@ -144,6 +219,7 @@ export function App() {
   const handleLeaveRoom = () => {
     socket.emit('room:leave');
     setRoom(null);
+    setGameState(null);
     setError(null);
   };
 
@@ -166,8 +242,8 @@ export function App() {
     <div className="app-container">
       <header className="app-header">
         <div>
-          <h1 className="app-title">DAM Pool</h1>
-          <p className="app-subtitle">Billar arcade multijugador · Etapa 1: Conexión y Lobby</p>
+          <h1 className="app-title">Hundir la Flota</h1>
+          <p className="app-subtitle">Juego multijugador por equipos · Fase 2: Flotas y tableros filtrados</p>
         </div>
         <span className={`status-pill ${connected ? 'online' : 'offline'}`}>
           {connected ? 'Conectado al servidor' : 'Desconectado'}
@@ -302,32 +378,63 @@ export function App() {
 
       {room && room.status === 'playing' && (
         <main className="card">
-          <h2 style={{ marginTop: 0 }}>Partida iniciada · Sala {room.code}</h2>
-          <p>
-            Los jugadores han pasado del lobby a la partida. En esta primera etapa todavía no se han
-            implementado la mesa, las bolas ni la física en Canvas 2D.
-          </p>
-
-          <div className="grid-2" style={{ marginBottom: '16px' }}>
-            <TeamPanel
-              team="A"
-              players={teamAPlayers}
-              currentPlayerId={socketId}
-              canSwitch={false}
-              onSwitchTeam={handleSwitchTeam}
-            />
-            <TeamPanel
-              team="B"
-              players={teamBPlayers}
-              currentPlayerId={socketId}
-              canSwitch={false}
-              onSwitchTeam={handleSwitchTeam}
-            />
+          <div className="lobby-top" style={{ marginBottom: '12px' }}>
+            <div>
+              <h2 style={{ margin: 0 }}>Partida en curso · Sala {room.code}</h2>
+              <p className="hint-text" style={{ marginTop: '4px' }}>
+                Flotas generadas en el servidor. Cada equipo ve sus barcos y recibe el tablero rival
+                oculto. (En la siguiente fase se añadirán los disparos y turnos).
+              </p>
+            </div>
+            <button type="button" className="btn-danger" onClick={handleLeaveRoom}>
+              Abandonar partida
+            </button>
           </div>
 
-          <button type="button" className="btn-danger" onClick={handleLeaveRoom}>
-            Abandonar partida (cancela la partida)
-          </button>
+          {gameState ? (
+            <>
+              <div className="legend">
+                <span className="legend-item">
+                  <span className="legend-swatch cell-ship" /> Barco propio
+                </span>
+                <span className="legend-item">
+                  <span className="legend-swatch cell-empty" /> Agua propia
+                </span>
+                <span className="legend-item">
+                  <span className="legend-swatch cell-unknown" /> Casilla rival oculta
+                </span>
+              </div>
+
+              <div className="boards-layout">
+                <div>
+                  <FleetBoard
+                    title={`Tu flota (Equipo ${gameState.myTeam})`}
+                    subtitle="Tus 5 barcos"
+                    board={gameState.ownBoard}
+                    team={gameState.myTeam}
+                  />
+                  <div className="fleet-summary">
+                    {gameState.ownShips.map((ship) => (
+                      <span key={ship.id} className={`ship-pill ${ship.sunk ? 'sunk' : ''}`}>
+                        {ship.name} ({ship.size})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <FleetBoard
+                    title={`Flota rival (Equipo ${gameState.opponentTeam})`}
+                    subtitle={`Barcos restantes: ${gameState.opponentShipsRemaining}`}
+                    board={gameState.opponentBoard}
+                    team={gameState.opponentTeam}
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="hint-text">Cargando tableros desde el servidor...</p>
+          )}
         </main>
       )}
 

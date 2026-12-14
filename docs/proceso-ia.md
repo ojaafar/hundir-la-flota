@@ -34,6 +34,27 @@ El usuario solicitó desarrollar **DAM Pool**, un juego web multijugador de bill
 
 ---
 
+## Cambio de especificación a Hundir la Flota — Fase 2: Flotas y tableros filtrados
+
+### 1. Nuevo prompt del usuario
+El usuario indicó sustituir el proyecto de billar por **Hundir la Flota**, reutilizando la conexión, salas, equipos y lobby existentes sin crear un proyecto nuevo desde cero. En esta intervención pidió generar las flotas en el servidor y mostrar los dos tableros con la información filtrada correctamente, sin enviar a un cliente las posiciones ocultas de los barcos rivales y dejando el modo contra robot fuera del alcance inicial.
+
+### 2. Código reutilizado vs. modificado
+- **Reutilizado sin cambios funcionales:** `server/src/lobbyManager.ts`, `server/tests/lobbyManager.test.ts`, `client/src/socket.ts`, `server/src/index.ts` y toda la lógica de crear/unirse a sala, equipos y preparación en `client/src/App.tsx`.
+- **Nuevo código añadido:** `server/src/fleetGame.ts` (generación de 5 barcos de tamaños `5, 4, 3, 3, 2` en cuadrícula 10x10 y función `getPlayerGameView` que oculta las casillas intactas del rival) y `server/tests/fleetGame.test.ts`.
+- **Modificado:** `server/src/types.ts` y `client/src/types.ts` (tipos de tablero y vista filtrada), `server/src/socketHandlers.ts` (creación de `FleetMatch` al iniciar sala y envío individual por `io.to(player.id).emit('game:state', ...)`), `client/src/App.tsx`, `client/src/styles.css` y `client/index.html` (visualización de los dos tableros 10x10).
+
+### 3. Pruebas y compilaciones ejecutadas
+- `npm --prefix server test` (Vitest): **2 archivos de pruebas, 11 tests aprobados** (`8` en `tests/lobbyManager.test.ts` y `3` en `tests/fleetGame.test.ts`).
+- `npm --prefix server run build` (`tsc`): compilación sin errores.
+- `npm --prefix client run build` (`tsc -b && vite build`): compilación sin errores.
+
+### 4. Comprobaciones pendientes
+- Falta implementar los disparos, la alternancia de turnos (1v1 y 2v2) y la condición de victoria.
+- No se ha realizado todavía prueba manual en navegador ni pruebas entre varios ordenadores.
+
+---
+
 ## Investigaciones personales del estudiante
 
 > Espacios reservados para que el autor añada sus propias notas, búsquedas, pruebas manuales y aprendizajes.
