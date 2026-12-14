@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   Coordinate,
   FleetMatch,
@@ -138,8 +139,10 @@ export function createFleetMatch(
   }
 
   return {
+    gameId: randomUUID(),
     roomCode,
     boardSize: BOARD_SIZE,
+    status: 'playing',
     fleets: {
       A: createTeamFleetState(rng),
       B: createTeamFleetState(rng)
@@ -152,6 +155,14 @@ export function createFleetMatch(
     finished: false,
     lastShot: null
   };
+}
+
+export function cancelFleetMatch(match: FleetMatch, reason: string): void {
+  if (match.status === 'playing') {
+    match.status = 'cancelled';
+    match.finished = true;
+    match.cancelReason = reason;
+  }
 }
 
 /**
@@ -229,6 +240,7 @@ export function processShot(
   const allOpponentSunk = targetFleet.ships.every((ship) => isShipSunk(ship));
   if (allOpponentSunk) {
     match.finished = true;
+    match.status = 'finished';
     match.winnerTeam = shooterTeam;
   } else {
     match.currentTurnIndex = (match.currentTurnIndex + 1) % match.turnOrder.length;
@@ -278,6 +290,9 @@ export function getPlayerGameView(
     ship.cells.forEach((cell, idx) => {
       if (ship.hits[idx]) {
         opponentBoard[cell.row][cell.col] = sunk ? 'sunk' : 'hit';
+      } else if (match.status === 'finished') {
+        // Solo al finalizar la partida se revelan los barcos rivales intactos
+        opponentBoard[cell.row][cell.col] = 'ship';
       }
     });
   }
@@ -295,8 +310,11 @@ export function getPlayerGameView(
   const activeTeam = match.playerTeams[activePlayerId] ?? 'A';
 
   return {
+    gameId: match.gameId,
     roomCode: match.roomCode,
     boardSize: match.boardSize,
+    status: match.status,
+    cancelReason: match.cancelReason,
     myTeam,
     opponentTeam,
     ownBoard,
@@ -306,9 +324,69 @@ export function getPlayerGameView(
     activePlayerId,
     activePlayerName,
     activeTeam,
-    isMyTurn: Boolean(!match.finished && viewerPlayerId && viewerPlayerId === activePlayerId),
+    isMyTurn: Boolean(
+      match.status === 'playing' &&
+        !match.finished &&
+        viewerPlayerId &&
+        viewerPlayerId === activePlayerId
+    ),
     winnerTeam: match.winnerTeam,
     finished: match.finished,
     lastShot: match.lastShot
+  };
+}
+
+export function getPublicGameInfo(match: FleetMatch) {
+  const participants = Object.keys(match.playerTeams).map((id) => ({
+    id,
+    name: match.playerNames[id] ?? 'Jugador',
+    team: match.playerTeams[id]
+  }));
+
+  const activePlayerId = match.turnOrder[match.currentTurnIndex] ?? '';
+
+  return {
+    gameId: match.gameId,
+    roomCode: match.roomCode,
+    status: match.status,
+    participants,
+    teams: {
+      A: participants.filter((p) => p.team === 'A'),
+      B: participants.filter((p) => p.team === 'B')
+    },
+    turn:
+      match.status === 'playing'
+        ? {
+            activePlayerId,
+            activePlayerName: match.playerNames[activePlayerId] ?? 'Jugador',
+            activeTeam: match.playerTeams[activePlayerId] ?? 'A'
+          }
+        : null,
+    shipsRemaining: {
+      A: match.fleets.A.ships.filter((s) => !isShipSunk(s)).length,
+      B: match.fleets.B.ships.filter((s) => !isShipSunk(s)).length
+    }
+  };
+}
+
+export function getPublicGameResult(match: FleetMatch) {
+  const participants = Object.keys(match.playerTeams).map((id) => ({
+    id,
+    name: match.playerNames[id] ?? 'Jugador',
+    team: match.playerTeams[id]
+  }));
+
+  const winners =
+    match.status === 'finished' && match.winnerTeam
+      ? participants.filter((p) => p.team === match.winnerTeam)
+      : [];
+
+  return {
+    gameId: match.gameId,
+    roomCode: match.roomCode,
+    status: match.status,
+    winnerTeam: match.winnerTeam,
+    winners,
+    cancelReason: match.cancelReason ?? null
   };
 }

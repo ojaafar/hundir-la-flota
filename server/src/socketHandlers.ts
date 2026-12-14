@@ -1,5 +1,10 @@
 import { Server, Socket } from 'socket.io';
-import { createFleetMatch, getPlayerGameView, processShot } from './fleetGame.js';
+import {
+  cancelFleetMatch,
+  createFleetMatch,
+  getPlayerGameView,
+  processShot
+} from './fleetGame.js';
 import { LobbyManager } from './lobbyManager.js';
 import { ActionResult, FleetMatch, RoomView, ShotActionResult, TeamId } from './types.js';
 
@@ -32,8 +37,12 @@ function emitGameViews(io: Server, room: RoomView, match: FleetMatch): void {
   }
 }
 
-export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): void {
-  const matches = new Map<string, FleetMatch>();
+export function registerSocketHandlers(
+  io: Server,
+  lobbyManager: LobbyManager,
+  gamesById: Map<string, FleetMatch> = new Map()
+): void {
+  const activeMatchesByRoom = new Map<string, FleetMatch>();
 
   io.on('connection', (socket: Socket) => {
     socket.on('room:create', (payload: CreateRoomPayload, callback?: AckCallback) => {
@@ -91,12 +100,22 @@ export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): 
 
       if (result.ok && result.room) {
         const match = createFleetMatch(result.room.code, result.room.players);
-        matches.set(result.room.code, match);
+        activeMatchesByRoom.set(result.room.code, match);
+        gamesById.set(match.gameId, match);
 
         io.to(result.room.code).emit('room:updated', result.room);
         emitGameViews(io, result.room, match);
       }
 
+      callback?.(result);
+    });
+
+    socket.on('room:return-to-lobby', (callback?: AckCallback) => {
+      const result = lobbyManager.returnToLobby(socket.id);
+      if (result.ok && result.room) {
+        activeMatchesByRoom.delete(result.room.code);
+        io.to(result.room.code).emit('room:updated', result.room);
+      }
       callback?.(result);
     });
 
@@ -107,7 +126,7 @@ export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): 
         return;
       }
 
-      const match = matches.get(room.code);
+      const match = activeMatchesByRoom.get(room.code);
       if (!match) {
         callback?.({ ok: false, error: 'Partida no encontrada.' });
         return;
@@ -125,8 +144,15 @@ export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): 
       const { roomCode, updatedRoom } = lobbyManager.handleLeaveOrDisconnect(socket.id);
       if (roomCode) {
         socket.leave(roomCode);
+        const activeMatch = activeMatchesByRoom.get(roomCode);
+        if (updatedRoom?.status === 'cancelled' && activeMatch) {
+          cancelFleetMatch(
+            activeMatch,
+            updatedRoom.cancelReason || 'La partida ha sido cancelada por desconexión.'
+          );
+        }
         if (!updatedRoom || updatedRoom.status === 'cancelled') {
-          matches.delete(roomCode);
+          activeMatchesByRoom.delete(roomCode);
         }
         if (updatedRoom) {
           io.to(roomCode).emit('room:updated', updatedRoom);

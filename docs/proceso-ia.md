@@ -81,6 +81,38 @@ El usuario indicó sustituir el proyecto de billar por **Hundir la Flota**, reut
 
 ---
 
+## Prueba manual en local (Fase 3) y Fase 4: Endpoints HTTP y estados finales
+
+### 1. Resultado de prueba manual en local (aportado con capturas)
+- Se comprobó manualmente una partida **1 contra 1 en dos pestañas locales** del navegador: ambas pestañas vieron sincronizados el mismo disparo, el submarino hundido y el cambio de turno.
+- **Aclaración:** esta prueba se realizó únicamente en local (dos pestañas en el mismo equipo); **no se ha probado desde dos ordenadores distintos**.
+
+### 2. Cambios implementados en Fase 4
+- **Identificador de partida y estados finales (`server/src/fleetGame.ts`, `server/src/types.ts`):**
+  - Cada partida creada (incluida cualquier revancha) genera un `gameId` único (`randomUUID()`) y una nueva distribución aleatoria de barcos.
+  - Se añadieron los estados `playing`, `finished` y `cancelled`, la función `cancelFleetMatch`, y la revelación de barcos intactos del rival (`'ship'`) en `getPlayerGameView` únicamente cuando `status === 'finished'`.
+  - Se implementaron `getPublicGameInfo` y `getPublicGameResult` para exponer los datos seguros por API sin revelar posiciones ocultas en partidas en curso.
+- **Endpoints HTTP (`server/src/app.ts`, `server/src/index.ts`, `client/vite.config.ts`):**
+  - `GET /api/games/:gameId` y `GET /api/games/:gameId/result` con respuesta `404` si el `gameId` no existe y proxy `/api` en Vite.
+  - Almacenamiento en memoria (`gamesById`), documentando en `README.md` que reiniciar el servidor elimina los datos.
+- **Cancelación, vuelta a la sala y revancha (`server/src/lobbyManager.ts`, `server/src/socketHandlers.ts`, `client/src/App.tsx`):**
+  - `LobbyManager.returnToLobby` y evento `room:return-to-lobby` para que los jugadores conectados vuelvan a la sala tras una cancelación por desconexión o tras finalizar una partida para jugar una revancha.
+  - En `client/src/App.tsx` se muestra el `gameId`, enlaces directos a los dos endpoints, ambos tableros revelados al terminar y botones para volver a la sala.
+
+### 3. Pruebas y compilaciones ejecutadas
+- `npm --prefix server test` (Vitest): **3 archivos de pruebas, 19 tests aprobados**:
+  - `tests/lobbyManager.test.ts`: 8 tests.
+  - `tests/fleetGame.test.ts`: 7 tests.
+  - `tests/apiGames.test.ts`: 4 tests (404 en ambos endpoints, estado en curso sin posiciones ocultas y coincidencia de resultado API/pantalla al finalizar, cancelación por desconexión + vuelta a la sala, y `gameId` + flotas distintas en revancha).
+- `npm --prefix server run build` (`tsc`): compilación sin errores.
+- `npm --prefix client run build` (`tsc -b && vite build`): compilación sin errores.
+
+### 4. Comprobaciones pendientes
+- Prueba manual en navegador de los nuevos flujos de revancha, revelación final de tableros y consulta de `/api/games/:gameId` y `/api/games/:gameId/result`.
+- Prueba en red desde dos ordenadores distintos (hasta ahora solo se ha probado en local).
+
+---
+
 ## Investigaciones personales del estudiante
 
 > Espacios reservados para que el autor añada sus propias notas, búsquedas, pruebas manuales y aprendizajes.

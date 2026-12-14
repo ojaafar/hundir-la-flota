@@ -253,6 +253,12 @@ export function App() {
     setError(null);
   };
 
+  const handleReturnToLobby = () => {
+    socket.emit('room:return-to-lobby', handleActionResponse);
+    setGameState(null);
+    setIsShooting(false);
+  };
+
   const handleShoot = (row: number, col: number) => {
     if (!gameState || !gameState.isMyTurn || gameState.finished || isShooting) {
       return;
@@ -287,7 +293,7 @@ export function App() {
       <header className="app-header">
         <div>
           <h1 className="app-title">Hundir la Flota</h1>
-          <p className="app-subtitle">Juego multijugador por equipos · Fase 3: Disparos y turnos</p>
+          <p className="app-subtitle">Juego multijugador por equipos · Fase 4: API y estados finales</p>
         </div>
         <span className={`status-pill ${connected ? 'online' : 'offline'}`}>
           {connected ? 'Conectado al servidor' : 'Desconectado'}
@@ -424,15 +430,37 @@ export function App() {
         <main className="card">
           <div className="lobby-top" style={{ marginBottom: '12px' }}>
             <div>
-              <h2 style={{ margin: 0 }}>Partida en curso · Sala {room.code}</h2>
+              <h2 style={{ margin: 0 }}>
+                {gameState?.finished ? 'Partida finalizada' : 'Partida en curso'} · Sala {room.code}
+              </h2>
               <p className="hint-text" style={{ marginTop: '4px' }}>
-                Cada disparo válido cambia el turno. Haz clic en una casilla oculta del rival
-                cuando sea tu turno.
+                {gameState?.finished
+                  ? 'Ambos tableros han quedado revelados. Podéis volver a la sala para jugar una revancha.'
+                  : 'Cada disparo válido cambia el turno. Haz clic en una casilla oculta del rival cuando sea tu turno.'}
               </p>
+              {gameState && (
+                <p className="hint-text" style={{ marginTop: '4px' }}>
+                  ID de partida: <code>{gameState.gameId}</code> ·{' '}
+                  <a href={`/api/games/${gameState.gameId}`} target="_blank" rel="noreferrer">
+                    Ver estado API
+                  </a>{' '}
+                  ·{' '}
+                  <a href={`/api/games/${gameState.gameId}/result`} target="_blank" rel="noreferrer">
+                    Ver resultado API
+                  </a>
+                </p>
+              )}
             </div>
-            <button type="button" className="btn-danger" onClick={handleLeaveRoom}>
-              {gameState?.finished ? 'Salir de la sala' : 'Abandonar partida'}
-            </button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {gameState?.finished && (
+                <button type="button" className="btn-primary" onClick={handleReturnToLobby}>
+                  Volver a la sala (revancha)
+                </button>
+              )}
+              <button type="button" className="btn-danger" onClick={handleLeaveRoom}>
+                {gameState?.finished ? 'Salir al inicio' : 'Abandonar partida'}
+              </button>
+            </div>
           </div>
 
           {gameState ? (
@@ -532,9 +560,14 @@ export function App() {
         <main className="card">
           <h2 style={{ marginTop: 0, color: '#fca5a5' }}>Partida cancelada</h2>
           <p>{room.cancelReason || 'La partida ha terminado por desconexión de un jugador.'}</p>
-          <button type="button" className="btn-primary" onClick={handleLeaveRoom}>
-            Volver al inicio
-          </button>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <button type="button" className="btn-primary" onClick={handleReturnToLobby}>
+              Volver a la sala
+            </button>
+            <button type="button" className="btn-secondary" onClick={handleLeaveRoom}>
+              Salir al inicio
+            </button>
+          </div>
         </main>
       )}
     </div>

@@ -301,11 +301,38 @@ export class LobbyManager {
     }
 
     if (room.status === 'playing') {
+      if (removedPlayer.isHost) {
+        room.players[0].isHost = true;
+      }
       room.status = 'cancelled';
       room.cancelReason = `El jugador ${removedPlayer.name} se ha desconectado. La partida ha sido cancelada.`;
       return { roomCode: room.code, updatedRoom: this.toRoomView(room) };
     }
 
+    if (removedPlayer.isHost) {
+      room.players[0].isHost = true;
+    }
     return { roomCode: room.code, updatedRoom: this.toRoomView(room) };
+  }
+
+  /**
+   * Permite a los jugadores conectados volver a la sala de espera (revancha o tras cancelación).
+   */
+  returnToLobby(playerId: string): ActionResult {
+    const room = this.findRoomByPlayerId(playerId);
+    if (!room) {
+      return { ok: false, error: 'No estás en ninguna sala.' };
+    }
+
+    room.status = 'waiting';
+    room.cancelReason = undefined;
+    for (const player of room.players) {
+      player.isReady = false;
+    }
+    if (room.players.length > 0 && !room.players.some((p) => p.isHost)) {
+      room.players[0].isHost = true;
+    }
+
+    return { ok: true, room: this.toRoomView(room) };
   }
 }

@@ -41,7 +41,8 @@ export interface Ship {
 }
 
 export type OwnCellState = 'empty' | 'ship' | 'hit' | 'miss' | 'sunk';
-export type OpponentCellState = 'unknown' | 'miss' | 'hit' | 'sunk';
+export type OpponentCellState = 'unknown' | 'miss' | 'hit' | 'sunk' | 'ship';
+export type GameStatus = 'playing' | 'finished' | 'cancelled';
 
 export interface FleetShipSummary {
   id: string;
@@ -68,8 +69,11 @@ export interface ShotSummary {
 }
 
 export interface FleetMatch {
+  gameId: string;
   roomCode: string;
   boardSize: number;
+  status: GameStatus;
+  cancelReason?: string;
   fleets: Record<TeamId, TeamFleetState>;
   turnOrder: string[];
   currentTurnIndex: number;
@@ -81,8 +85,11 @@ export interface FleetMatch {
 }
 
 export interface PlayerGameView {
+  gameId: string;
   roomCode: string;
   boardSize: number;
+  status: GameStatus;
+  cancelReason?: string;
   myTeam: TeamId;
   opponentTeam: TeamId;
   ownBoard: OwnCellState[][];
