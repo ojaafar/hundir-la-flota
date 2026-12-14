@@ -55,10 +55,29 @@ export interface TeamFleetState {
   shotsReceived: boolean[][];
 }
 
+export type ShotOutcome = 'agua' | 'tocado' | 'hundido';
+
+export interface ShotSummary {
+  shooterId: string;
+  shooterName: string;
+  shooterTeam: TeamId;
+  row: number;
+  col: number;
+  outcome: ShotOutcome;
+  sunkShipName?: string;
+}
+
 export interface FleetMatch {
   roomCode: string;
   boardSize: number;
   fleets: Record<TeamId, TeamFleetState>;
+  turnOrder: string[];
+  currentTurnIndex: number;
+  playerTeams: Record<string, TeamId>;
+  playerNames: Record<string, string>;
+  winnerTeam: TeamId | null;
+  finished: boolean;
+  lastShot: ShotSummary | null;
 }
 
 export interface PlayerGameView {
@@ -70,4 +89,17 @@ export interface PlayerGameView {
   opponentBoard: OpponentCellState[][];
   ownShips: FleetShipSummary[];
   opponentShipsRemaining: number;
+  activePlayerId: string;
+  activePlayerName: string;
+  activeTeam: TeamId;
+  isMyTurn: boolean;
+  winnerTeam: TeamId | null;
+  finished: boolean;
+  lastShot: ShotSummary | null;
+}
+
+export interface ShotActionResult {
+  ok: boolean;
+  error?: string;
+  shot?: ShotSummary;
 }

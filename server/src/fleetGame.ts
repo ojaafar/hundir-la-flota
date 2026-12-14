@@ -4,8 +4,12 @@ import {
   FleetShipSummary,
   OpponentCellState,
   OwnCellState,
+  Player,
   PlayerGameView,
   Ship,
+  ShotActionResult,
+  ShotOutcome,
+  ShotSummary,
   TeamFleetState,
   TeamId
 } from './types.js';
@@ -18,6 +22,11 @@ export const SHIP_TEMPLATES: ReadonlyArray<{ id: string; name: string; size: num
   { id: 'cruiser', name: 'Crucero', size: 3 },
   { id: 'submarine', name: 'Submarino', size: 3 },
   { id: 'destroyer', name: 'Destructor', size: 2 }
+];
+
+const DEFAULT_PLAYERS: Player[] = [
+  { id: 'pA1', name: 'Jugador A1', team: 'A', isHost: true, isReady: true },
+  { id: 'pB1', name: 'Jugador B1', team: 'B', isHost: false, isReady: true }
 ];
 
 function createBooleanGrid(size: number): boolean[][] {
@@ -93,27 +102,154 @@ export function createTeamFleetState(rng: () => number = Math.random): TeamFleet
   };
 }
 
-export function createFleetMatch(roomCode: string, rng: () => number = Math.random): FleetMatch {
+/**
+ * Construye el orden de turnos alternando equipos:
+ * - 1v1: A1 -> B1 (o B1 -> A1)
+ * - 2v2: A1 -> B1 -> A2 -> B2 (o B1 -> A1 -> B2 -> A2)
+ */
+export function buildTurnOrder(players: Player[], startingTeam: TeamId): string[] {
+  const teamA = players.filter((p) => p.team === 'A');
+  const teamB = players.filter((p) => p.team === 'B');
+  const first = startingTeam === 'A' ? teamA : teamB;
+  const second = startingTeam === 'A' ? teamB : teamA;
+
+  const order: string[] = [];
+  const maxLen = Math.max(first.length, second.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (first[i]) order.push(first[i].id);
+    if (second[i]) order.push(second[i].id);
+  }
+  return order;
+}
+
+export function createFleetMatch(
+  roomCode: string,
+  players: Player[] = DEFAULT_PLAYERS,
+  rng: () => number = Math.random
+): FleetMatch {
+  const startingTeam: TeamId = rng() < 0.5 ? 'A' : 'B';
+  const turnOrder = buildTurnOrder(players, startingTeam);
+
+  const playerTeams: Record<string, TeamId> = {};
+  const playerNames: Record<string, string> = {};
+  for (const player of players) {
+    playerTeams[player.id] = player.team;
+    playerNames[player.id] = player.name;
+  }
+
   return {
     roomCode,
     boardSize: BOARD_SIZE,
     fleets: {
       A: createTeamFleetState(rng),
       B: createTeamFleetState(rng)
-    }
+    },
+    turnOrder,
+    currentTurnIndex: 0,
+    playerTeams,
+    playerNames,
+    winnerTeam: null,
+    finished: false,
+    lastShot: null
   };
 }
 
 /**
- * Construye la vista de partida para un equipo concreto.
+ * Procesa un disparo autorizado por el servidor usando el id del socket conectado.
+ * Cambia siempre el turno tras un disparo válido (salvo si la partida termina en victoria).
+ */
+export function processShot(
+  match: FleetMatch,
+  playerId: string,
+  row: number,
+  col: number
+): ShotActionResult {
+  if (match.finished) {
+    return { ok: false, error: 'La partida ya ha terminado.' };
+  }
+
+  const activePlayerId = match.turnOrder[match.currentTurnIndex];
+  if (playerId !== activePlayerId) {
+    return { ok: false, error: 'No es tu turno para disparar.' };
+  }
+
+  if (
+    !Number.isInteger(row) ||
+    !Number.isInteger(col) ||
+    row < 0 ||
+    row >= match.boardSize ||
+    col < 0 ||
+    col >= match.boardSize
+  ) {
+    return { ok: false, error: 'Coordenada fuera del tablero.' };
+  }
+
+  const shooterTeam = match.playerTeams[playerId];
+  if (!shooterTeam) {
+    return { ok: false, error: 'Jugador no pertenece a la partida.' };
+  }
+
+  const targetTeam: TeamId = shooterTeam === 'A' ? 'B' : 'A';
+  const targetFleet = match.fleets[targetTeam];
+
+  if (targetFleet.shotsReceived[row][col]) {
+    return { ok: false, error: 'Ya se ha disparado a esa casilla.' };
+  }
+
+  targetFleet.shotsReceived[row][col] = true;
+
+  let outcome: ShotOutcome = 'agua';
+  let sunkShipName: string | undefined;
+
+  for (const ship of targetFleet.ships) {
+    const cellIdx = ship.cells.findIndex((c) => c.row === row && c.col === col);
+    if (cellIdx !== -1) {
+      ship.hits[cellIdx] = true;
+      if (isShipSunk(ship)) {
+        outcome = 'hundido';
+        sunkShipName = ship.name;
+      } else {
+        outcome = 'tocado';
+      }
+      break;
+    }
+  }
+
+  const shot: ShotSummary = {
+    shooterId: playerId,
+    shooterName: match.playerNames[playerId] ?? 'Jugador',
+    shooterTeam,
+    row,
+    col,
+    outcome,
+    sunkShipName
+  };
+  match.lastShot = shot;
+
+  const allOpponentSunk = targetFleet.ships.every((ship) => isShipSunk(ship));
+  if (allOpponentSunk) {
+    match.finished = true;
+    match.winnerTeam = shooterTeam;
+  } else {
+    match.currentTurnIndex = (match.currentTurnIndex + 1) % match.turnOrder.length;
+  }
+
+  return { ok: true, shot };
+}
+
+/**
+ * Construye la vista de partida para un jugador concreto (compañeros comparten tablero).
  * NUNCA incluye las posiciones ocultas de los barcos rivales.
  */
-export function getPlayerGameView(match: FleetMatch, myTeam: TeamId): PlayerGameView {
+export function getPlayerGameView(
+  match: FleetMatch,
+  myTeam: TeamId,
+  viewerPlayerId?: string
+): PlayerGameView {
   const opponentTeam: TeamId = myTeam === 'A' ? 'B' : 'A';
   const myFleet = match.fleets[myTeam];
   const opponentFleet = match.fleets[opponentTeam];
 
-  // 1. Tablero propio: muestra barcos propios, agua disparada, tocados y hundidos
   const ownBoard: OwnCellState[][] = Array.from({ length: match.boardSize }, (_, row) =>
     Array.from({ length: match.boardSize }, (_, col) =>
       myFleet.shotsReceived[row][col] ? 'miss' : 'empty'
@@ -131,7 +267,6 @@ export function getPlayerGameView(match: FleetMatch, myTeam: TeamId): PlayerGame
     });
   }
 
-  // 2. Tablero rival: solo muestra casillas ya disparadas (miss/hit/sunk) y 'unknown' en el resto
   const opponentBoard: OpponentCellState[][] = Array.from({ length: match.boardSize }, (_, row) =>
     Array.from({ length: match.boardSize }, (_, col) =>
       opponentFleet.shotsReceived[row][col] ? 'miss' : 'unknown'
@@ -155,6 +290,9 @@ export function getPlayerGameView(match: FleetMatch, myTeam: TeamId): PlayerGame
   }));
 
   const opponentShipsRemaining = opponentFleet.ships.filter((ship) => !isShipSunk(ship)).length;
+  const activePlayerId = match.turnOrder[match.currentTurnIndex] ?? '';
+  const activePlayerName = match.playerNames[activePlayerId] ?? 'Jugador';
+  const activeTeam = match.playerTeams[activePlayerId] ?? 'A';
 
   return {
     roomCode: match.roomCode,
@@ -164,6 +302,13 @@ export function getPlayerGameView(match: FleetMatch, myTeam: TeamId): PlayerGame
     ownBoard,
     opponentBoard,
     ownShips,
-    opponentShipsRemaining
+    opponentShipsRemaining,
+    activePlayerId,
+    activePlayerName,
+    activeTeam,
+    isMyTurn: Boolean(!match.finished && viewerPlayerId && viewerPlayerId === activePlayerId),
+    winnerTeam: match.winnerTeam,
+    finished: match.finished,
+    lastShot: match.lastShot
   };
 }

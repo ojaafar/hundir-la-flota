@@ -1,7 +1,7 @@
 import { Server, Socket } from 'socket.io';
-import { createFleetMatch, getPlayerGameView } from './fleetGame.js';
+import { createFleetMatch, getPlayerGameView, processShot } from './fleetGame.js';
 import { LobbyManager } from './lobbyManager.js';
-import { ActionResult, FleetMatch, TeamId } from './types.js';
+import { ActionResult, FleetMatch, RoomView, ShotActionResult, TeamId } from './types.js';
 
 interface CreateRoomPayload {
   playerName: string;
@@ -17,7 +17,20 @@ interface SwitchTeamPayload {
   team: TeamId;
 }
 
+interface ShootPayload {
+  row: number;
+  col: number;
+}
+
 type AckCallback = (response: ActionResult) => void;
+type ShotAckCallback = (response: ShotActionResult) => void;
+
+function emitGameViews(io: Server, room: RoomView, match: FleetMatch): void {
+  for (const player of room.players) {
+    const playerView = getPlayerGameView(match, player.team, player.id);
+    io.to(player.id).emit('game:state', playerView);
+  }
+}
 
 export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): void {
   const matches = new Map<string, FleetMatch>();
@@ -77,18 +90,35 @@ export function registerSocketHandlers(io: Server, lobbyManager: LobbyManager): 
       const result = lobbyManager.startGame(socket.id);
 
       if (result.ok && result.room) {
-        const match = createFleetMatch(result.room.code);
+        const match = createFleetMatch(result.room.code, result.room.players);
         matches.set(result.room.code, match);
 
         io.to(result.room.code).emit('room:updated', result.room);
-
-        for (const player of result.room.players) {
-          const playerView = getPlayerGameView(match, player.team);
-          io.to(player.id).emit('game:state', playerView);
-        }
+        emitGameViews(io, result.room, match);
       }
 
       callback?.(result);
+    });
+
+    socket.on('game:shoot', (payload: ShootPayload, callback?: ShotAckCallback) => {
+      const room = lobbyManager.findRoomByPlayerId(socket.id);
+      if (!room || room.status !== 'playing') {
+        callback?.({ ok: false, error: 'No estás en una partida activa.' });
+        return;
+      }
+
+      const match = matches.get(room.code);
+      if (!match) {
+        callback?.({ ok: false, error: 'Partida no encontrada.' });
+        return;
+      }
+
+      const shotResult = processShot(match, socket.id, payload?.row, payload?.col);
+      if (shotResult.ok) {
+        emitGameViews(io, lobbyManager.toRoomView(room), match);
+      }
+
+      callback?.(shotResult);
     });
 
     const leaveCurrentRoom = () => {

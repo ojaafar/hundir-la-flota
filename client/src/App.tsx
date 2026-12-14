@@ -7,10 +7,15 @@ import {
   Player,
   PlayerGameView,
   RoomView,
+  ShotActionResult,
   TeamId
 } from './types';
 
 const ROW_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+function formatCoord(row: number, col: number): string {
+  return `${ROW_LABELS[row] ?? row + 1}${col + 1}`;
+}
 
 function getCellSymbol(state: OwnCellState | OpponentCellState): string {
   if (state === 'hit') return 'X';
@@ -23,12 +28,16 @@ function FleetBoard({
   title,
   subtitle,
   board,
-  team
+  team,
+  canShoot,
+  onCellClick
 }: {
   title: string;
   subtitle: string;
   board: (OwnCellState | OpponentCellState)[][];
   team: TeamId;
+  canShoot?: boolean;
+  onCellClick?: (row: number, col: number) => void;
 }) {
   return (
     <section className="board-card">
@@ -50,15 +59,34 @@ function FleetBoard({
         {board.map((row, rowIdx) => (
           <Fragment key={`row-${rowIdx}`}>
             <div className="board-axis">{ROW_LABELS[rowIdx] ?? rowIdx + 1}</div>
-            {row.map((cell, colIdx) => (
-              <div
-                key={`cell-${rowIdx}-${colIdx}`}
-                className={`board-cell cell-${cell}`}
-                title={`${ROW_LABELS[rowIdx] ?? rowIdx + 1}${colIdx + 1}`}
-              >
-                {getCellSymbol(cell)}
-              </div>
-            ))}
+            {row.map((cell, colIdx) => {
+              const coordLabel = formatCoord(rowIdx, colIdx);
+              if (onCellClick) {
+                const disabled = !canShoot || cell !== 'unknown';
+                return (
+                  <button
+                    key={`cell-${rowIdx}-${colIdx}`}
+                    type="button"
+                    className={`board-cell cell-${cell} ${!disabled ? 'clickable' : ''}`}
+                    disabled={disabled}
+                    title={`Disparar a ${coordLabel}`}
+                    onClick={() => onCellClick(rowIdx, colIdx)}
+                  >
+                    {getCellSymbol(cell)}
+                  </button>
+                );
+              }
+
+              return (
+                <div
+                  key={`cell-${rowIdx}-${colIdx}`}
+                  className={`board-cell cell-${cell}`}
+                  title={coordLabel}
+                >
+                  {getCellSymbol(cell)}
+                </div>
+              );
+            })}
           </Fragment>
         ))}
       </div>
@@ -129,6 +157,7 @@ export function App() {
   const [socketId, setSocketId] = useState<string | undefined>(socket.id);
   const [room, setRoom] = useState<RoomView | null>(null);
   const [gameState, setGameState] = useState<PlayerGameView | null>(null);
+  const [isShooting, setIsShooting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [playerName, setPlayerName] = useState('');
@@ -220,7 +249,22 @@ export function App() {
     socket.emit('room:leave');
     setRoom(null);
     setGameState(null);
+    setIsShooting(false);
     setError(null);
+  };
+
+  const handleShoot = (row: number, col: number) => {
+    if (!gameState || !gameState.isMyTurn || gameState.finished || isShooting) {
+      return;
+    }
+    setIsShooting(true);
+    setError(null);
+    socket.emit('game:shoot', { row, col }, (res: ShotActionResult) => {
+      setIsShooting(false);
+      if (!res.ok) {
+        setError(res.error || 'No se pudo realizar el disparo.');
+      }
+    });
   };
 
   const handleCopyCode = async () => {
@@ -243,7 +287,7 @@ export function App() {
       <header className="app-header">
         <div>
           <h1 className="app-title">Hundir la Flota</h1>
-          <p className="app-subtitle">Juego multijugador por equipos · Fase 2: Flotas y tableros filtrados</p>
+          <p className="app-subtitle">Juego multijugador por equipos · Fase 3: Disparos y turnos</p>
         </div>
         <span className={`status-pill ${connected ? 'online' : 'offline'}`}>
           {connected ? 'Conectado al servidor' : 'Desconectado'}
@@ -382,26 +426,70 @@ export function App() {
             <div>
               <h2 style={{ margin: 0 }}>Partida en curso · Sala {room.code}</h2>
               <p className="hint-text" style={{ marginTop: '4px' }}>
-                Flotas generadas en el servidor. Cada equipo ve sus barcos y recibe el tablero rival
-                oculto. (En la siguiente fase se añadirán los disparos y turnos).
+                Cada disparo válido cambia el turno. Haz clic en una casilla oculta del rival
+                cuando sea tu turno.
               </p>
             </div>
             <button type="button" className="btn-danger" onClick={handleLeaveRoom}>
-              Abandonar partida
+              {gameState?.finished ? 'Salir de la sala' : 'Abandonar partida'}
             </button>
           </div>
 
           {gameState ? (
             <>
+              <div
+                className={`turn-banner ${
+                  gameState.finished ? 'victory' : gameState.isMyTurn ? 'my-turn' : ''
+                }`}
+              >
+                <div>
+                  {gameState.finished ? (
+                    <strong>
+                      ¡Victoria del Equipo {gameState.winnerTeam}!{' '}
+                      {gameState.winnerTeam === gameState.myTeam
+                        ? '(Tu equipo ha ganado)'
+                        : '(El equipo rival ha ganado)'}
+                    </strong>
+                  ) : gameState.isMyTurn ? (
+                    <strong>Tu turno: selecciona una casilla rival para disparar</strong>
+                  ) : (
+                    <span>
+                      Turno de <strong>{gameState.activePlayerName}</strong> (Equipo{' '}
+                      {gameState.activeTeam})
+                    </span>
+                  )}
+                </div>
+
+                {gameState.lastShot && (
+                  <span className="shot-feedback">
+                    Último disparo: <strong>{gameState.lastShot.shooterName}</strong> en{' '}
+                    <strong>{formatCoord(gameState.lastShot.row, gameState.lastShot.col)}</strong>{' '}
+                    →{' '}
+                    <strong>
+                      {gameState.lastShot.outcome.toUpperCase()}
+                      {gameState.lastShot.sunkShipName
+                        ? ` (${gameState.lastShot.sunkShipName})`
+                        : ''}
+                    </strong>
+                  </span>
+                )}
+              </div>
+
               <div className="legend">
                 <span className="legend-item">
                   <span className="legend-swatch cell-ship" /> Barco propio
                 </span>
                 <span className="legend-item">
-                  <span className="legend-swatch cell-empty" /> Agua propia
+                  <span className="legend-swatch cell-unknown" /> Casilla rival oculta
                 </span>
                 <span className="legend-item">
-                  <span className="legend-swatch cell-unknown" /> Casilla rival oculta
+                  <span className="legend-swatch cell-miss" /> Agua
+                </span>
+                <span className="legend-item">
+                  <span className="legend-swatch cell-hit" /> Tocado
+                </span>
+                <span className="legend-item">
+                  <span className="legend-swatch cell-sunk" /> Hundido
                 </span>
               </div>
 
@@ -428,6 +516,8 @@ export function App() {
                     subtitle={`Barcos restantes: ${gameState.opponentShipsRemaining}`}
                     board={gameState.opponentBoard}
                     team={gameState.opponentTeam}
+                    canShoot={gameState.isMyTurn && !gameState.finished && !isShooting}
+                    onCellClick={handleShoot}
                   />
                 </div>
               </div>

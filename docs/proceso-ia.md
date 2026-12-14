@@ -55,6 +55,32 @@ El usuario indicó sustituir el proyecto de billar por **Hundir la Flota**, reut
 
 ---
 
+## Fase 3: Disparos, turnos y sincronización
+
+### 1. Cambios implementados
+- **Lógica autoritativa de disparos y turnos (`server/src/fleetGame.ts`, `server/src/types.ts`):**
+  - `buildTurnOrder` genera el orden alterno `A1 -> B1` (1v1) o `A1 -> B1 -> A2 -> B2` (2v2), empezando por el equipo elegido aleatoriamente al crear la partida.
+  - `processShot` valida que la partida no haya terminado, que el autor sea el jugador activo (`socket.id`), que las coordenadas estén dentro del `10x10` y que la casilla no haya sido disparada antes. Actualiza la casilla y cambia el turno tras cada disparo válido (`agua`, `tocado` o `hundido`), o declara la victoria cuando se hunden los 5 barcos rivales.
+  - `getPlayerGameView` añade `activePlayerId`, `activePlayerName`, `activeTeam`, `isMyTurn`, `winnerTeam`, `finished` y `lastShot`, manteniendo ocultas las casillas intactas del rival y compartiendo el tablero propio entre compañeros de equipo.
+- **Socket.IO (`server/src/socketHandlers.ts`):**
+  - Evento `game:shoot` que solo recibe `{ row, col }` y utiliza `socket.id` para identificar y autorizar al jugador activo.
+  - Tras un disparo válido, emite `game:state` actualizado individualmente a cada participante.
+- **Cliente (`client/src/App.tsx`, `client/src/types.ts`, `client/src/styles.css`):**
+  - Banner de turno activo, último resultado (`AGUA`, `TOCADO`, `HUNDIDO`) y banner de victoria.
+  - Tablero rival interactivo solo cuando `isMyTurn` es `true`, deshabilitando casillas ya disparadas y bloqueando clics mientras la petición está en curso (`isShooting`) para evitar dobles clics.
+
+### 2. Pruebas y compilaciones ejecutadas
+- `npm --prefix server test` (Vitest): **2 archivos de pruebas, 15 tests aprobados** (`8` en `tests/lobbyManager.test.ts` y `7` en `tests/fleetGame.test.ts`, incluyendo cambio de turno 1v1 y 2v2, tocado, hundido, disparos inválidos y victoria).
+  - Nota: en una primera ejecución fallaron 4 tests nuevos porque se pasó un generador constante `() => 0.1` a `createFleetMatch` que afectaba también a `generateFleet`; se corrigió en los tests usando `makeTeamAStartsRng()` y los 15 tests pasaron.
+- `npm --prefix server run build` (`tsc`): compilación sin errores.
+- `npm --prefix client run build` (`tsc -b && vite build`): compilación sin errores.
+
+### 3. Comprobaciones pendientes
+- Endpoints HTTP de la siguiente fase (pendientes de implementar).
+- Prueba manual en navegador con dos pestañas en local y pruebas desde varios ordenadores.
+
+---
+
 ## Investigaciones personales del estudiante
 
 > Espacios reservados para que el autor añada sus propias notas, búsquedas, pruebas manuales y aprendizajes.

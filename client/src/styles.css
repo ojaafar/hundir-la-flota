@@ -405,3 +405,43 @@ button:disabled {
   border-radius: 3px;
   display: inline-block;
 }
+
+.board-cell.clickable {
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, border-color 0.1s ease, background-color 0.1s ease;
+}
+
+.board-cell.clickable:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #1f3352;
+  transform: scale(1.04);
+}
+
+.turn-banner {
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  background: #0f172a;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.turn-banner.my-turn {
+  border-color: rgba(16, 185, 129, 0.6);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.turn-banner.victory {
+  border-color: rgba(245, 158, 11, 0.7);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.shot-feedback {
+  font-size: 0.92rem;
+  color: var(--text);
+}
