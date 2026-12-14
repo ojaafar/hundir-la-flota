@@ -15,6 +15,7 @@
 - Demostración en local con dos pestañas: el servidor decide el turno por `socket.id`, alterna tras cada disparo (`agua`, `tocado`, `hundido`) y al terminar revela ambos tableros y habilita la revancha con un nuevo `gameId`.
 - Si alguien se desconecta en partida, se cancela y los demás pueden volver a la sala.
 
-## 4. Endpoints HTTP y pruebas automatizadas (45 s)
+## 4. Endpoints HTTP, accesibilidad y pruebas (45 s)
 - Mostrar `GET /api/games/:gameId` (sin revelar posiciones ocultas en curso) y `GET /api/games/:gameId/result` (y `404` con ID inexistente).
-- Ejecutar `npm test` para enseñar los 19 tests aprobados en Vitest (`lobbyManager`, `fleetGame`, `apiGames`).
+- Destacar accesibilidad (navegación por flechas, foco visible, símbolos `■ · X #` y diseño adaptable a móvil).
+- Ejecutar `npm test` para enseñar los 19 tests aprobados en Vitest, diferenciando lo probado en local (2 pestañas en 1v1) de lo pendiente (victoria manual en navegador y prueba entre varios ordenadores).

@@ -1,4 +1,4 @@
-import { FormEvent, Fragment, useEffect, useState } from 'react';
+import { FormEvent, Fragment, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { socket } from './socket';
 import {
   ActionResult,
@@ -18,10 +18,27 @@ function formatCoord(row: number, col: number): string {
 }
 
 function getCellSymbol(state: OwnCellState | OpponentCellState): string {
+  if (state === 'ship') return '■';
   if (state === 'hit') return 'X';
   if (state === 'sunk') return '#';
   if (state === 'miss') return '·';
   return '';
+}
+
+function getCellAriaLabel(
+  coord: string,
+  state: OwnCellState | OpponentCellState,
+  isOpponent: boolean,
+  canShoot: boolean
+): string {
+  if (state === 'ship') return `${coord}: ${isOpponent ? 'Barco revelado' : 'Barco propio'}`;
+  if (state === 'hit') return `${coord}: Tocado`;
+  if (state === 'sunk') return `${coord}: Hundido`;
+  if (state === 'miss') return `${coord}: Agua`;
+  if (state === 'unknown') {
+    return canShoot ? `${coord}: Casilla oculta, pulsar para disparar` : `${coord}: Casilla oculta`;
+  }
+  return `${coord}: Agua`;
 }
 
 function FleetBoard({
@@ -39,8 +56,30 @@ function FleetBoard({
   canShoot?: boolean;
   onCellClick?: (row: number, col: number) => void;
 }) {
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const handleCellKeyDown = (
+    e: KeyboardEvent<HTMLButtonElement>,
+    rowIdx: number,
+    colIdx: number
+  ) => {
+    let nextRow = rowIdx;
+    let nextCol = colIdx;
+    if (e.key === 'ArrowUp') nextRow = Math.max(0, rowIdx - 1);
+    else if (e.key === 'ArrowDown') nextRow = Math.min(board.length - 1, rowIdx + 1);
+    else if (e.key === 'ArrowLeft') nextCol = Math.max(0, colIdx - 1);
+    else if (e.key === 'ArrowRight') nextCol = Math.min(board.length - 1, colIdx + 1);
+    else return;
+
+    e.preventDefault();
+    const target = gridRef.current?.querySelector<HTMLButtonElement>(
+      `button[data-row="${nextRow}"][data-col="${nextCol}"]`
+    );
+    target?.focus();
+  };
+
   return (
-    <section className="board-card">
+    <section className="board-card" aria-label={title}>
       <div className="board-header">
         <h3 className={team === 'A' ? 'team-title-a' : 'team-title-b'}>{title}</h3>
         <span className="hint-text" style={{ margin: 0 }}>
@@ -48,42 +87,55 @@ function FleetBoard({
         </span>
       </div>
 
-      <div className="board-grid" role="grid" aria-label={title}>
-        <div className="board-axis" />
+      <div ref={gridRef} className="board-grid" role="grid" aria-label={title}>
+        <div className="board-axis" aria-hidden="true" />
         {Array.from({ length: board.length }, (_, col) => (
-          <div key={`col-${col}`} className="board-axis">
+          <div key={`col-${col}`} className="board-axis" aria-hidden="true">
             {col + 1}
           </div>
         ))}
 
         {board.map((row, rowIdx) => (
           <Fragment key={`row-${rowIdx}`}>
-            <div className="board-axis">{ROW_LABELS[rowIdx] ?? rowIdx + 1}</div>
+            <div className="board-axis" aria-hidden="true">
+              {ROW_LABELS[rowIdx] ?? rowIdx + 1}
+            </div>
             {row.map((cell, colIdx) => {
               const coordLabel = formatCoord(rowIdx, colIdx);
               if (onCellClick) {
-                const disabled = !canShoot || cell !== 'unknown';
+                const isInteractive = Boolean(canShoot && cell === 'unknown');
+                const label = getCellAriaLabel(coordLabel, cell, true, isInteractive);
                 return (
                   <button
                     key={`cell-${rowIdx}-${colIdx}`}
                     type="button"
-                    className={`board-cell cell-${cell} ${!disabled ? 'clickable' : ''}`}
-                    disabled={disabled}
-                    title={`Disparar a ${coordLabel}`}
-                    onClick={() => onCellClick(rowIdx, colIdx)}
+                    data-row={rowIdx}
+                    data-col={colIdx}
+                    className={`board-cell cell-${cell} ${isInteractive ? 'clickable' : ''}`}
+                    aria-disabled={!isInteractive}
+                    aria-label={label}
+                    title={label}
+                    onKeyDown={(e) => handleCellKeyDown(e, rowIdx, colIdx)}
+                    onClick={() => {
+                      if (isInteractive) {
+                        onCellClick(rowIdx, colIdx);
+                      }
+                    }}
                   >
-                    {getCellSymbol(cell)}
+                    <span aria-hidden="true">{getCellSymbol(cell)}</span>
                   </button>
                 );
               }
 
+              const ownLabel = getCellAriaLabel(coordLabel, cell, false, false);
               return (
                 <div
                   key={`cell-${rowIdx}-${colIdx}`}
                   className={`board-cell cell-${cell}`}
-                  title={coordLabel}
+                  aria-label={ownLabel}
+                  title={ownLabel}
                 >
-                  {getCellSymbol(cell)}
+                  <span aria-hidden="true">{getCellSymbol(cell)}</span>
                 </div>
               );
             })}
@@ -157,6 +209,7 @@ export function App() {
   const [socketId, setSocketId] = useState<string | undefined>(socket.id);
   const [room, setRoom] = useState<RoomView | null>(null);
   const [gameState, setGameState] = useState<PlayerGameView | null>(null);
+  const [lastGameId, setLastGameId] = useState<string | null>(null);
   const [isShooting, setIsShooting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -176,17 +229,22 @@ export function App() {
       setSocketId(undefined);
       setRoom(null);
       setGameState(null);
+      setLastGameId(null);
     };
 
     const onRoomUpdated = (updatedRoom: RoomView) => {
       setRoom(updatedRoom);
-      if (updatedRoom.status !== 'playing') {
+      if (updatedRoom.status === 'waiting') {
+        setGameState(null);
+        setLastGameId(null);
+      } else if (updatedRoom.status !== 'playing') {
         setGameState(null);
       }
     };
 
     const onGameState = (nextGameState: PlayerGameView) => {
       setGameState(nextGameState);
+      setLastGameId(nextGameState.gameId);
     };
 
     socket.on('connect', onConnect);
@@ -293,7 +351,7 @@ export function App() {
       <header className="app-header">
         <div>
           <h1 className="app-title">Hundir la Flota</h1>
-          <p className="app-subtitle">Juego multijugador por equipos · Fase 4: API y estados finales</p>
+          <p className="app-subtitle">Juego multijugador por equipos (1v1 y 2v2)</p>
         </div>
         <span className={`status-pill ${connected ? 'online' : 'offline'}`}>
           {connected ? 'Conectado al servidor' : 'Desconectado'}
@@ -466,6 +524,7 @@ export function App() {
           {gameState ? (
             <>
               <div
+                aria-live="polite"
                 className={`turn-banner ${
                   gameState.finished ? 'victory' : gameState.isMyTurn ? 'my-turn' : ''
                 }`}
@@ -503,21 +562,21 @@ export function App() {
                 )}
               </div>
 
-              <div className="legend">
+              <div className="legend" aria-label="Leyenda del tablero">
                 <span className="legend-item">
-                  <span className="legend-swatch cell-ship" /> Barco propio
+                  <span className="legend-swatch cell-ship" aria-hidden="true" /> Barco (■)
                 </span>
                 <span className="legend-item">
-                  <span className="legend-swatch cell-unknown" /> Casilla rival oculta
+                  <span className="legend-swatch cell-unknown" aria-hidden="true" /> Casilla oculta
                 </span>
                 <span className="legend-item">
-                  <span className="legend-swatch cell-miss" /> Agua
+                  <span className="legend-swatch cell-miss" aria-hidden="true" /> Agua (·)
                 </span>
                 <span className="legend-item">
-                  <span className="legend-swatch cell-hit" /> Tocado
+                  <span className="legend-swatch cell-hit" aria-hidden="true" /> Tocado (X)
                 </span>
                 <span className="legend-item">
-                  <span className="legend-swatch cell-sunk" /> Hundido
+                  <span className="legend-swatch cell-sunk" aria-hidden="true" /> Hundido (#)
                 </span>
               </div>
 
@@ -560,6 +619,14 @@ export function App() {
         <main className="card">
           <h2 style={{ marginTop: 0, color: '#fca5a5' }}>Partida cancelada</h2>
           <p>{room.cancelReason || 'La partida ha terminado por desconexión de un jugador.'}</p>
+          {lastGameId && (
+            <p className="hint-text" style={{ marginBottom: '14px' }}>
+              ID de partida: <code>{lastGameId}</code> ·{' '}
+              <a href={`/api/games/${lastGameId}/result`} target="_blank" rel="noreferrer">
+                Ver resultado en API
+              </a>
+            </p>
+          )}
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button type="button" className="btn-primary" onClick={handleReturnToLobby}>
               Volver a la sala

@@ -113,6 +113,27 @@ El usuario indicó sustituir el proyecto de billar por **Hundir la Flota**, reut
 
 ---
 
+## Fase final: Responsive, accesibilidad y cierre
+
+### 1. Cambios implementados
+- **Responsive ordenador y móvil (`client/src/styles.css`):**
+  - Ajuste de `.grid-2` y `.boards-layout` con `minmax(min(100%, ...), 1fr)` y media query `@media (max-width: 640px)` para reducir márgenes, rellenos y tamaño de rejilla en pantallas estrechas sin desbordamiento horizontal.
+- **Accesibilidad (`client/src/App.tsx`, `client/src/styles.css`):**
+  - Foco visible de alto contraste (`:focus-visible`) en botones, enlaces, entradas y celdas del tablero.
+  - Navegación con flechas del teclado (`ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`) dentro del tablero rival.
+  - Símbolos además de colores en las casillas (`■` barco, `·` agua, `X` tocado, `#` hundido) y leyenda actualizada.
+  - Etiquetas `aria-label` descriptivas en cada casilla y `aria-live="polite"` en el banner de turno/resultado.
+- **Estados finales (`client/src/App.tsx`):**
+  - En estado de cancelación también se conserva `lastGameId` para poder consultar `/api/games/:gameId/result` antes de volver a la sala.
+
+### 2. Resumen de qué está probado y qué sigue pendiente
+- **Probado en tests automatizados (`npm --prefix server test`):** **3 archivos, 19 tests aprobados** (`lobbyManager.test.ts` 8, `fleetGame.test.ts` 7, `apiGames.test.ts` 4).
+- **Compilación (`npm --prefix server run build` y `npm --prefix client run build`):** ambos compilan sin errores tras los últimos cambios.
+- **Probado manualmente en dos pestañas locales:** partida 1 contra 1 (mismo disparo visible, submarino hundido y cambio de turno).
+- **Pendiente de probar:** partida completa hasta la victoria en navegador, revancha, consulta directa de los endpoints en navegador, prueba en móvil real y prueba desde varios ordenadores.
+
+---
+
 ## Investigaciones personales del estudiante
 
 > Espacios reservados para que el autor añada sus propias notas, búsquedas, pruebas manuales y aprendizajes.

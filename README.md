@@ -37,8 +37,13 @@ Abre dos terminales en la carpeta raíz `dam-pool`:
 
 Abre `http://localhost:5173` en dos pestañas del navegador para probar una partida 1v1 en local.
 
-## Pruebas automatizadas
+## Pruebas automatizadas y estado de verificación
 
 ```bash
 npm test
 ```
+
+- **Probado con tests automatizados (Vitest):** 19 tests en 3 archivos (`lobbyManager.test.ts`, `fleetGame.test.ts`, `apiGames.test.ts`) cubriendo lobby, generación de flotas, filtrado de posiciones ocultas, turnos 1v1 y 2v2, impactos, hundimientos, disparos inválidos, victoria, endpoints `/api/games/:gameId` y `/result`, 404, cancelación por desconexión y `gameId` distinto en revancha.
+- **Probado manualmente en local (2 pestañas):** partida 1v1 con disparo sincronizado, submarino hundido y cambio de turno.
+- **Pendiente de comprobación manual:** completar una partida hasta la victoria y revancha en navegador, revisar los endpoints desde el navegador, comprobar el diseño en un dispositivo móvil real y probar desde varios ordenadores.
+
