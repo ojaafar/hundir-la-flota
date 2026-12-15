@@ -2,8 +2,6 @@
 
 Juego web multijugador de **Hundir la Flota** por equipos (1v1 o 2v2) desarrollado por fases con React, TypeScript, Vite, Node.js, Express y Socket.IO.
 
-> Nota: El repositorio conserva el nombre de carpeta `dam-pool` de la fase inicial del proyecto.
-
 ## Arquitectura del proyecto
 
 - `client/`: aplicación web con React, TypeScript y Vite. Gestiona la conexión Socket.IO, el lobby, los tableros 10x10, los disparos por turno, la revancha y el acceso a los endpoints de estado/resultado.
@@ -24,7 +22,7 @@ Todas las salas y partidas (`gamesById`) se almacenan **en memoria** en el servi
 
 ## Cómo arrancar el proyecto
 
-Abre dos terminales en la carpeta raíz `dam-pool`:
+Abre dos terminales en la carpeta raíz `hundir-la-flota`:
 
 1. **Terminal 1 (Servidor en puerto 3001):**
    ```bash
