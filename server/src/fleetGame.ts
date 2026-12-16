@@ -6,6 +6,7 @@ import {
   OpponentCellState,
   OwnCellState,
   Player,
+  PlacementAction,
   PlayerGameView,
   Ship,
   ShotActionResult,
@@ -157,8 +158,59 @@ export function createFleetMatch(
   };
 }
 
+export function createPlacementMatch(roomCode: string, players: Player[]): FleetMatch {
+  const match = createFleetMatch(roomCode, players);
+  match.status = 'placing';
+  match.readyFleets = { A: false, B: false };
+  match.fleets.A.ships = [];
+  match.fleets.B.ships = [];
+  return match;
+}
+
+export function prepareFleet(match: FleetMatch, playerId: string, action: PlacementAction) {
+  const team = match.playerTeams[playerId];
+  const ready = match.readyFleets;
+  if (match.status !== 'placing' || !ready || !team ||
+      match.turnOrder.find((id) => match.playerTeams[id] === team) !== playerId || ready[team]) {
+    return { ok: false, error: 'No puedes modificar la flota en este momento.' };
+  }
+
+  const fleet = match.fleets[team];
+  if (action?.kind === 'random') {
+    fleet.ships = generateFleet();
+  } else if (action?.kind === 'confirm') {
+    if (fleet.ships.length !== SHIP_TEMPLATES.length) {
+      return { ok: false, error: 'Coloca los cinco barcos antes de confirmar.' };
+    }
+    ready[team] = true;
+    if (ready.A && ready.B) match.status = 'playing';
+  } else if (action?.kind === 'place') {
+    const template = SHIP_TEMPLATES.find((ship) => ship.id === action.shipId);
+    if (!template || !Number.isInteger(action.row) || !Number.isInteger(action.col) ||
+        typeof action.vertical !== 'boolean') {
+      return { ok: false, error: 'Colocación no válida.' };
+    }
+    const others = fleet.ships.filter((ship) => ship.id !== template.id);
+    const occupied = createBooleanGrid(BOARD_SIZE);
+    for (const ship of others) {
+      for (const cell of ship.cells) occupied[cell.row][cell.col] = true;
+    }
+    const cells = Array.from({ length: template.size }, (_, offset) => ({
+      row: action.row + (action.vertical ? offset : 0),
+      col: action.col + (action.vertical ? 0 : offset)
+    }));
+    if (!canPlaceShip(occupied, cells)) {
+      return { ok: false, error: 'El barco sale del tablero o se solapa con otro.' };
+    }
+    fleet.ships = [...others, { ...template, cells, hits: cells.map(() => false) }];
+  } else {
+    return { ok: false, error: 'Acción de preparación no válida.' };
+  }
+  return { ok: true };
+}
+
 export function cancelFleetMatch(match: FleetMatch, reason: string): void {
-  if (match.status === 'playing') {
+  if (match.status === 'playing' || match.status === 'placing') {
     match.status = 'cancelled';
     match.finished = true;
     match.cancelReason = reason;
@@ -167,7 +219,8 @@ export function cancelFleetMatch(match: FleetMatch, reason: string): void {
 
 /**
  * Procesa un disparo autorizado por el servidor usando el id del socket conectado.
- * Cambia siempre el turno tras un disparo válido (salvo si la partida termina en victoria).
+ * Si el disparo acierta, el mismo jugador conserva el turno. Si es agua,
+ * pasa al siguiente jugador del orden establecido.
  */
 export function processShot(
   match: FleetMatch,
@@ -177,6 +230,10 @@ export function processShot(
 ): ShotActionResult {
   if (match.finished) {
     return { ok: false, error: 'La partida ya ha terminado.' };
+  }
+
+  if (match.status !== 'playing') {
+    return { ok: false, error: 'La partida aún está en preparación.' };
   }
 
   const activePlayerId = match.turnOrder[match.currentTurnIndex];
@@ -242,7 +299,7 @@ export function processShot(
     match.finished = true;
     match.status = 'finished';
     match.winnerTeam = shooterTeam;
-  } else {
+  } else if (outcome === 'agua') {
     match.currentTurnIndex = (match.currentTurnIndex + 1) % match.turnOrder.length;
   }
 
@@ -314,6 +371,15 @@ export function getPlayerGameView(
     roomCode: match.roomCode,
     boardSize: match.boardSize,
     status: match.status,
+    placement: match.status === 'placing' && match.readyFleets ? {
+      canEdit: match.turnOrder.find((id) => match.playerTeams[id] === myTeam) === viewerPlayerId,
+      ownReady: match.readyFleets[myTeam],
+      opponentReady: match.readyFleets[opponentTeam]
+    } : null,
+    ownVisibleShips: myFleet.ships.map(({ id, name, cells }) => ({ id, name, cells })),
+    opponentVisibleShips: opponentFleet.ships
+      .filter((ship) => match.status === 'finished' || isShipSunk(ship))
+      .map(({ id, name, cells }) => ({ id, name, cells })),
     cancelReason: match.cancelReason,
     myTeam,
     opponentTeam,

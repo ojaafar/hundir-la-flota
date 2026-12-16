@@ -2,7 +2,7 @@
   "name": "dam-pool",
   "version": "0.1.0",
   "private": true,
-  "description": "DAM Pool - Juego web multijugador de billar arcade (Etapa 1: Conexión y Lobby)",
+  "description": "Juego web multijugador de Hundir la Flota por equipos",
   "scripts": {
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",

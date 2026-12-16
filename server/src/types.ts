@@ -42,7 +42,7 @@ export interface Ship {
 
 export type OwnCellState = 'empty' | 'ship' | 'hit' | 'miss' | 'sunk';
 export type OpponentCellState = 'unknown' | 'miss' | 'hit' | 'sunk' | 'ship';
-export type GameStatus = 'playing' | 'finished' | 'cancelled';
+export type GameStatus = 'placing' | 'playing' | 'finished' | 'cancelled';
 
 export interface FleetShipSummary {
   id: string;
@@ -68,7 +68,12 @@ export interface ShotSummary {
   sunkShipName?: string;
 }
 
+export type PlacementAction =
+  | { kind: 'random' | 'confirm' }
+  | { kind: 'place'; shipId: string; row: number; col: number; vertical: boolean };
+
 export interface FleetMatch {
+  readyFleets?: Record<TeamId, boolean>;
   gameId: string;
   roomCode: string;
   boardSize: number;
@@ -84,7 +89,16 @@ export interface FleetMatch {
   lastShot: ShotSummary | null;
 }
 
+export interface VisibleShip {
+  id: string;
+  name: string;
+  cells: { row: number; col: number }[];
+}
+
 export interface PlayerGameView {
+  placement: { canEdit: boolean; ownReady: boolean; opponentReady: boolean } | null;
+  ownVisibleShips: VisibleShip[];
+  opponentVisibleShips: VisibleShip[];
   gameId: string;
   roomCode: string;
   boardSize: number;

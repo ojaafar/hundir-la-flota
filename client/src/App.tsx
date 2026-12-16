@@ -8,7 +8,8 @@ import {
   PlayerGameView,
   RoomView,
   ShotActionResult,
-  TeamId
+  TeamId,
+  VisibleShip
 } from './types';
 
 const ROW_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
@@ -41,19 +42,37 @@ function getCellAriaLabel(
   return `${coord}: Agua`;
 }
 
+const SHIPS = [
+  { id: 'carrier', name: 'Portaaviones', size: 5, mark: 'P' },
+  { id: 'battleship', name: 'Acorazado', size: 4, mark: 'A' },
+  { id: 'cruiser', name: 'Crucero', size: 3, mark: 'C' },
+  { id: 'submarine', name: 'Submarino', size: 3, mark: 'S' },
+  { id: 'destroyer', name: 'Destructor', size: 2, mark: 'D' }
+];
+
 function FleetBoard({
   title,
   subtitle,
   board,
   team,
   canShoot,
-  onCellClick
+  onCellClick,
+  ships = [],
+  placing = false,
+  onPreview,
+  onPreviewClear,
+  preview
 }: {
   title: string;
   subtitle: string;
   board: (OwnCellState | OpponentCellState)[][];
   team: TeamId;
   canShoot?: boolean;
+  ships?: VisibleShip[];
+  placing?: boolean;
+  onPreview?: (row: number, col: number) => void;
+  onPreviewClear?: () => void;
+  preview?: { cells: { row: number; col: number }[]; valid: boolean; shipId: string; vertical: boolean };
   onCellClick?: (row: number, col: number) => void;
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
@@ -87,7 +106,16 @@ function FleetBoard({
         </span>
       </div>
 
-      <div ref={gridRef} className="board-grid" role="grid" aria-label={title}>
+      <div
+        ref={gridRef}
+        className="board-grid"
+        role="grid"
+        aria-label={title}
+        onMouseLeave={onPreviewClear}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onPreviewClear?.();
+        }}
+      >
         <div className="board-axis" aria-hidden="true" />
         {Array.from({ length: board.length }, (_, col) => (
           <div key={`col-${col}`} className="board-axis" aria-hidden="true">
@@ -102,19 +130,37 @@ function FleetBoard({
             </div>
             {row.map((cell, colIdx) => {
               const coordLabel = formatCoord(rowIdx, colIdx);
+              const ship = ships.find((vessel) => vessel.cells.some(
+                ({ row, col }) => row === rowIdx && col === colIdx
+              ));
+              const mark = SHIPS.find((item) => item.id === ship?.id)?.mark;
+              const vertical = ship && ship.cells[0].col === ship.cells[1].col;
+              const segment = ship?.cells.findIndex(({ row, col }) => row === rowIdx && col === colIdx);
+              const end = segment === 0 ? ' bow' : segment === (ship?.cells.length ?? 0) - 1 ? ' stern' : '';
+              const segmentClass = ship ? ` segment-${segment} length-${ship.cells.length}` : '';
+              const shipClass = ship ? ` vessel vessel-${ship.id} ${vertical ? 'vertical' : ''}${end}${segmentClass}` : '';
+              const previewIndex = preview?.cells.findIndex(({ row, col }) => row === rowIdx && col === colIdx) ?? -1;
+              const isPreview = previewIndex >= 0;
+              const previewEnd = previewIndex === 0 ? ' bow' : previewIndex === (preview?.cells.length ?? 0) - 1 ? ' stern' : '';
+              const previewClass = isPreview && preview ? ` preview-vessel cell-ship vessel vessel-${preview.shipId}${preview.vertical ? ' vertical' : ''}${previewEnd} segment-${previewIndex} length-${preview.cells.length}${preview.valid ? ' preview-valid' : ' preview-invalid'}` : '';
+              const labelSuffix = ship ? ` · ${ship.name}` : '';
+              const symbol = cell === 'ship' ? mark ?? '■' : getCellSymbol(cell);
               if (onCellClick) {
-                const isInteractive = Boolean(canShoot && cell === 'unknown');
-                const label = getCellAriaLabel(coordLabel, cell, true, isInteractive);
+                const isInteractive = Boolean(placing || (canShoot && cell === 'unknown'));
+                const label = (placing ? `${coordLabel}: colocar barco aquí` :
+                  getCellAriaLabel(coordLabel, cell, true, isInteractive)) + labelSuffix;
                 return (
                   <button
                     key={`cell-${rowIdx}-${colIdx}`}
                     type="button"
                     data-row={rowIdx}
                     data-col={colIdx}
-                    className={`board-cell cell-${cell} ${isInteractive ? 'clickable' : ''}`}
+                    className={`board-cell cell-${cell} ${isInteractive ? 'clickable' : ''}${isPreview ? previewClass : shipClass}`}
                     aria-disabled={!isInteractive}
                     aria-label={label}
                     title={label}
+                    onMouseEnter={() => onPreview?.(rowIdx, colIdx)}
+                    onFocus={() => onPreview?.(rowIdx, colIdx)}
                     onKeyDown={(e) => handleCellKeyDown(e, rowIdx, colIdx)}
                     onClick={() => {
                       if (isInteractive) {
@@ -122,26 +168,97 @@ function FleetBoard({
                       }
                     }}
                   >
-                    <span aria-hidden="true">{getCellSymbol(cell)}</span>
+                    <span aria-hidden="true">{symbol}</span>
                   </button>
                 );
               }
 
-              const ownLabel = getCellAriaLabel(coordLabel, cell, false, false);
+              const ownLabel = getCellAriaLabel(coordLabel, cell, false, false) + labelSuffix;
               return (
                 <div
                   key={`cell-${rowIdx}-${colIdx}`}
-                  className={`board-cell cell-${cell}`}
+                  className={`board-cell cell-${cell}${shipClass}`}
                   aria-label={ownLabel}
                   title={ownLabel}
                 >
-                  <span aria-hidden="true">{getCellSymbol(cell)}</span>
+                  <span aria-hidden="true">{symbol}</span>
                 </div>
               );
             })}
           </Fragment>
         ))}
       </div>
+    </section>
+  );
+}
+
+function FleetPlacement({ game }: { game: PlayerGameView }) {
+  const [shipId, setShipId] = useState(SHIPS[0].id);
+  const [vertical, setVertical] = useState(false);
+  const [anchor, setAnchor] = useState<{ row: number; col: number }>();
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const placement = game.placement;
+  const canEdit = Boolean(placement?.canEdit && !placement.ownReady);
+  const ship = SHIPS.find((item) => item.id === shipId) ?? SHIPS[0];
+  const cells = anchor ? Array.from({ length: ship.size }, (_, offset) => ({
+    row: anchor.row + (vertical ? offset : 0),
+    col: anchor.col + (vertical ? 0 : offset)
+  })) : [];
+  const valid = cells.every(({ row, col }) =>
+    row < game.boardSize && col < game.boardSize &&
+    !game.ownVisibleShips.some((item) => item.id !== shipId &&
+      item.cells.some((cell) => cell.row === row && cell.col === col))
+  );
+
+  function send(action: object) {
+    if (!canEdit || pending) return;
+    setError('');
+    setPending(true);
+    socket.timeout(5000).emit('game:prepare', action, (failure: Error | null, result?: ShotActionResult) => {
+      setPending(false);
+      if (failure || !result?.ok) setError(result?.error ?? 'El servidor no ha respondido.');
+      else setAnchor(undefined);
+    });
+  }
+
+  return (
+    <section className="placement-panel">
+      <p aria-live="polite">
+        Tu equipo: {placement?.ownReady ? 'listo' : 'preparando'} ·
+        Rival: {placement?.opponentReady ? ' listo' : ' preparando'}
+      </p>
+      {canEdit ? (
+        <div className="placement-controls">
+          <label>Barco
+            <select value={shipId} onChange={(event) => { setShipId(event.target.value); setAnchor(undefined); }}>
+              {SHIPS.map((item) => <option key={item.id} value={item.id}>
+                {item.mark} · {item.name} ({item.size}){game.ownVisibleShips.some((v) => v.id === item.id) ? ' ✓' : ''}
+              </option>)}
+            </select>
+          </label>
+          <label>Orientación
+            <select value={vertical ? 'vertical' : 'horizontal'}
+              onChange={(event) => { setVertical(event.target.value === 'vertical'); setAnchor(undefined); }}>
+              <option value="horizontal">Horizontal →</option>
+              <option value="vertical">Vertical ↓</option>
+            </select>
+          </label>
+          <button type="button" className="btn-secondary" disabled={pending}
+            onClick={() => send({ kind: 'random' })}>
+            {game.ownVisibleShips.length === 5 ? 'Volver a generar' : 'Colocar al azar'}
+          </button>
+          <button type="button" className="btn-primary" disabled={pending || game.ownVisibleShips.length !== 5}
+            onClick={() => send({ kind: 'confirm' })}>Confirmar flota</button>
+        </div>
+      ) : <p>{placement?.ownReady ? 'Flota confirmada. Esperando al rival.' : 'Tu compañero está colocando la flota.'}</p>}
+      {error && <p role="alert">{error}</p>}
+      <FleetBoard title="Tu flota" subtitle={`${game.ownVisibleShips.length}/5 barcos colocados`}
+        board={game.ownBoard} team={game.myTeam} ships={game.ownVisibleShips}
+        placing={canEdit} preview={canEdit ? { cells, valid, shipId, vertical } : undefined}
+        onPreview={(row, col) => setAnchor({ row, col })}
+        onPreviewClear={() => setAnchor(undefined)}
+        onCellClick={canEdit ? (row, col) => send({ kind: 'place', shipId, row, col, vertical }) : undefined} />
     </section>
   );
 }
@@ -209,7 +326,6 @@ export function App() {
   const [socketId, setSocketId] = useState<string | undefined>(socket.id);
   const [room, setRoom] = useState<RoomView | null>(null);
   const [gameState, setGameState] = useState<PlayerGameView | null>(null);
-  const [lastGameId, setLastGameId] = useState<string | null>(null);
   const [isShooting, setIsShooting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -229,14 +345,12 @@ export function App() {
       setSocketId(undefined);
       setRoom(null);
       setGameState(null);
-      setLastGameId(null);
     };
 
     const onRoomUpdated = (updatedRoom: RoomView) => {
       setRoom(updatedRoom);
       if (updatedRoom.status === 'waiting') {
         setGameState(null);
-        setLastGameId(null);
       } else if (updatedRoom.status !== 'playing') {
         setGameState(null);
       }
@@ -244,7 +358,6 @@ export function App() {
 
     const onGameState = (nextGameState: PlayerGameView) => {
       setGameState(nextGameState);
-      setLastGameId(nextGameState.gameId);
     };
 
     socket.on('connect', onConnect);
@@ -489,25 +602,14 @@ export function App() {
           <div className="lobby-top" style={{ marginBottom: '12px' }}>
             <div>
               <h2 style={{ margin: 0 }}>
-                {gameState?.finished ? 'Partida finalizada' : 'Partida en curso'} · Sala {room.code}
+                {gameState?.finished ? 'Partida finalizada' : gameState?.placement ? 'Preparar flota' : 'Partida en curso'} · Sala {room.code}
               </h2>
               <p className="hint-text" style={{ marginTop: '4px' }}>
                 {gameState?.finished
                   ? 'Ambos tableros han quedado revelados. Podéis volver a la sala para jugar una revancha.'
-                  : 'Cada disparo válido cambia el turno. Haz clic en una casilla oculta del rival cuando sea tu turno.'}
+                  : gameState?.placement ? 'Elige un barco y su orientación, o genera la flota al azar.'
+                  : 'Si aciertas, repites. Si haces agua, pasa el turno. Selecciona una casilla oculta del rival cuando te toque.'}
               </p>
-              {gameState && (
-                <p className="hint-text" style={{ marginTop: '4px' }}>
-                  ID de partida: <code>{gameState.gameId}</code> ·{' '}
-                  <a href={`/api/games/${gameState.gameId}`} target="_blank" rel="noreferrer">
-                    Ver estado API
-                  </a>{' '}
-                  ·{' '}
-                  <a href={`/api/games/${gameState.gameId}/result`} target="_blank" rel="noreferrer">
-                    Ver resultado API
-                  </a>
-                </p>
-              )}
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {gameState?.finished && (
@@ -521,7 +623,7 @@ export function App() {
             </div>
           </div>
 
-          {gameState ? (
+          {gameState?.placement ? <FleetPlacement key={gameState.gameId} game={gameState} /> : gameState ? (
             <>
               <div
                 aria-live="polite"
@@ -586,6 +688,7 @@ export function App() {
                     title={`Tu flota (Equipo ${gameState.myTeam})`}
                     subtitle="Tus 5 barcos"
                     board={gameState.ownBoard}
+                    ships={gameState.ownVisibleShips}
                     team={gameState.myTeam}
                   />
                   <div className="fleet-summary">
@@ -602,6 +705,7 @@ export function App() {
                     title={`Flota rival (Equipo ${gameState.opponentTeam})`}
                     subtitle={`Barcos restantes: ${gameState.opponentShipsRemaining}`}
                     board={gameState.opponentBoard}
+                    ships={gameState.opponentVisibleShips}
                     team={gameState.opponentTeam}
                     canShoot={gameState.isMyTurn && !gameState.finished && !isShooting}
                     onCellClick={handleShoot}
@@ -619,14 +723,6 @@ export function App() {
         <main className="card">
           <h2 style={{ marginTop: 0, color: '#fca5a5' }}>Partida cancelada</h2>
           <p>{room.cancelReason || 'La partida ha terminado por desconexión de un jugador.'}</p>
-          {lastGameId && (
-            <p className="hint-text" style={{ marginBottom: '14px' }}>
-              ID de partida: <code>{lastGameId}</code> ·{' '}
-              <a href={`/api/games/${lastGameId}/result`} target="_blank" rel="noreferrer">
-                Ver resultado en API
-              </a>
-            </p>
-          )}
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button type="button" className="btn-primary" onClick={handleReturnToLobby}>
               Volver a la sala

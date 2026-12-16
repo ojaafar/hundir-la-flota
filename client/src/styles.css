@@ -490,3 +490,498 @@ button:disabled {
     font-size: 0.65rem;
   }
 }
+
+.placement-panel { max-width: 680px; }
+.placement-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1rem; }
+.placement-controls label { display: grid; gap: .35rem; }
+.placement-controls select { color: #eef6ff; background: #10243b; border: 1px solid #61839b; border-radius: .4rem; padding: .5rem; }
+.placement-controls select:focus-visible { outline: 2px solid #86e5ff; outline-offset: 3px; }
+.board-card { background: linear-gradient(155deg, #10293f, #091725); }
+.board-cell.cell-empty, .board-cell.cell-unknown { background: #13314a; }
+.board-cell.preview-valid { outline: 2px solid #6affc5; outline-offset: -2px; }
+.board-cell.preview-invalid { outline: 2px dashed #ff9a94; outline-offset: -2px; }
+.vessel { position: relative; }
+.vessel.cell-ship { background: #244e67; color: #fff; font-weight: 800; }
+.vessel > span { position: relative; z-index: 1; }
+.vessel.cell-ship::before {
+  content: ''; position: absolute; inset: 20% 3%; background: var(--hull); opacity: .8;
+}
+.vessel.vertical::before { inset: 3% 20%; }
+.vessel-carrier { --hull: repeating-linear-gradient(90deg, #516f9a 0 32%, #93a6c1 32% 42%); }
+.vessel-battleship { --hull: #326c6a; }
+.vessel-battleship::before { border-radius: 3px; }
+.vessel-cruiser { --hull: #70568e; }
+.vessel-cruiser::before { clip-path: polygon(0 50%, 23% 0, 76% 0, 100% 50%, 76% 100%, 23% 100%); }
+.vessel-submarine { --hull: #495c76; }
+.vessel-submarine::before { border-radius: 50%; }
+.vessel-destroyer { --hull: #84603c; }
+.vessel-destroyer::before { clip-path: polygon(0 0, 68% 0, 100% 50%, 68% 100%, 0 100%); }
+.vessel-destroyer.vertical::before { clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); }
+.vessel.cell-ship::before { inset-inline: -2px; clip-path: none; border-radius: 0; }
+
+/* Estética retro arcade aplicada a lobby, sala y partida. */
+:root {
+  color-scheme: dark;
+  --bg: #07151b;
+  --surface: #10232a;
+  --surface-alt: #18343b;
+  --border: #2a5b5c;
+  --text: #e8f4dc;
+  --muted: #9db8a8;
+  --accent: #c8f169;
+  --accent-hover: #dcff8c;
+  --team-a: #51d6d0;
+  --team-b: #ffbd59;
+  --danger: #ed6a58;
+  --danger-bg: rgba(237, 106, 88, .14);
+}
+
+body {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(52, 126, 112, .28), transparent 58%),
+    linear-gradient(180deg, #0b1c22 0%, #071319 70%, #08171b 100%);
+  font-family: "Lucida Console", Monaco, "Courier New", monospace;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .14;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(197, 255, 202, .1) 4px);
+}
+
+.app-container {
+  position: relative;
+  z-index: 1;
+  max-width: 1120px;
+}
+
+.app-header { border-bottom: 2px solid var(--border); }
+.app-title {
+  color: #eaffbd;
+  text-shadow: 3px 3px 0 #347b70, 0 0 22px rgba(200, 241, 105, .22);
+  letter-spacing: .04em;
+}
+.app-subtitle { letter-spacing: .04em; }
+
+.card,
+.team-card,
+.board-card {
+  border: 2px solid var(--border);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(20, 45, 50, .98), rgba(11, 29, 36, .98));
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, .28), inset 0 0 0 1px rgba(200, 241, 105, .04);
+}
+
+.card h2,
+.team-header h3,
+.board-header h3 { letter-spacing: .035em; }
+
+input,
+.placement-controls select {
+  border: 2px solid #356969;
+  border-radius: 3px;
+  background: #071a20;
+  color: var(--text);
+  font-family: inherit;
+}
+
+button {
+  border-radius: 3px;
+  font-family: inherit;
+  letter-spacing: .02em;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .28);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .28);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #17220d;
+}
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); color: #17220d; }
+.btn-secondary { background: #24434a; border-color: #3a6e6c; }
+.btn-secondary:hover:not(:disabled) { background: #31565a; }
+.btn-danger { background: #b94d43; }
+
+.status-pill {
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.status-pill.online { color: #d3ff7b; border-color: #85b54e; }
+
+.room-code {
+  border: 2px solid #5b8b73;
+  border-radius: 3px;
+  color: #d8ff88;
+  text-shadow: 0 0 12px rgba(200, 241, 105, .4);
+}
+
+.player-item,
+.turn-banner {
+  border-radius: 3px;
+  background: #0a1c22;
+}
+.badge { border-radius: 2px; text-transform: uppercase; letter-spacing: .04em; }
+.team-title-a { color: var(--team-a); text-shadow: 0 0 12px rgba(81, 214, 208, .22); }
+.team-title-b { color: var(--team-b); text-shadow: 0 0 12px rgba(255, 189, 89, .22); }
+
+.board-card {
+  background: linear-gradient(160deg, #102d35, #091a21 75%);
+}
+.board-grid { gap: 2px; }
+.board-axis { color: #b5c9a8; }
+.board-cell {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #294c54;
+  border-radius: 2px;
+  font-family: inherit;
+  box-shadow: inset 0 0 0 1px rgba(223, 255, 210, .025);
+}
+.cell-empty { background: #0b2932; }
+.cell-unknown {
+  background-color: #132a34;
+  background-image: linear-gradient(135deg, rgba(102, 156, 148, .06) 25%, transparent 25%, transparent 50%, rgba(102, 156, 148, .06) 50%, rgba(102, 156, 148, .06) 75%, transparent 75%);
+  background-size: 8px 8px;
+}
+.vessel.cell-ship {
+  border-color: #91c96e;
+  background: linear-gradient(180deg, #395f4e, #23483f);
+  color: #f0ffd7;
+}
+.vessel-carrier { --hull: repeating-linear-gradient(90deg, #87b875 0 26%, #c4df8b 26% 32%); }
+.vessel-battleship { --hull: repeating-linear-gradient(90deg, #649c8b 0 43%, #a7cf9f 43% 49%); }
+.vessel-cruiser { --hull: linear-gradient(90deg, #8c79b6, #c0a3d8); }
+.vessel-submarine { --hull: repeating-linear-gradient(90deg, #839cb3 0 44%, #c5d5c3 44% 50%); }
+.vessel-destroyer { --hull: linear-gradient(90deg, #d29d57, #ffe08a); }
+.cell-miss { background: #123d51; color: #9ee8f5; }
+.cell-hit { background: #c96738; color: #fff3c8; }
+.cell-sunk { background: #a93539; color: #fff1d2; }
+.cell-miss, .cell-hit, .cell-sunk { text-shadow: 0 0 8px currentColor; }
+
+.ship-pill {
+  border-radius: 3px;
+  background: #132b31;
+  border-color: #35615c;
+}
+.ship-pill.sunk { color: #ff9a84; }
+.turn-banner.my-turn {
+  border-color: #8dbd53;
+  background: rgba(114, 156, 65, .16);
+  box-shadow: inset 0 0 18px rgba(200, 241, 105, .06);
+}
+.turn-banner.victory {
+  border-color: #ffbd59;
+  background: rgba(191, 129, 42, .16);
+}
+.error-banner { border-radius: 3px; }
+
+@media (max-width: 640px) {
+  .app-title { font-size: 1.45rem; }
+  .card, .team-card, .board-card { box-shadow: 3px 3px 0 rgba(0, 0, 0, .25); }
+  button { padding: 10px 12px; }
+}
+
+/* Siluetas de flota vistas desde arriba, segmentadas por casilla. */
+.board-cell.vessel.cell-ship {
+  border-color: #244b4b;
+  background: #0b2932;
+}
+.board-cell.vessel.cell-ship > span {
+  position: relative;
+  z-index: 3;
+  font-size: 0;
+}
+.board-cell.vessel.cell-ship::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 25% -2px;
+  border: 1px solid rgba(226, 238, 195, .7);
+  border-radius: 2px;
+  background: var(--hull-color, #688b72);
+  clip-path: none;
+  box-shadow: inset 0 0 0 1px rgba(8, 24, 28, .5), 0 0 7px rgba(200, 241, 105, .16);
+}
+.board-cell.vessel.cell-ship.vertical::before { inset: -2px 25%; }
+.board-cell.vessel.cell-ship:not(.vertical).bow::before {
+  clip-path: polygon(0 50%, 32% 4%, 100% 4%, 100% 96%, 32% 96%);
+}
+.board-cell.vessel.cell-ship:not(.vertical).stern::before {
+  clip-path: polygon(0 4%, 68% 4%, 100% 50%, 68% 96%, 0 96%);
+}
+.board-cell.vessel.cell-ship.vertical.bow::before {
+  clip-path: polygon(50% 0, 4% 32%, 4% 100%, 96% 100%, 96% 32%);
+}
+.board-cell.vessel.cell-ship.vertical.stern::before {
+  clip-path: polygon(4% 0, 96% 0, 96% 68%, 50% 100%, 4% 68%);
+}
+.board-cell.vessel.cell-ship::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 20%;
+  height: 48%;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(230, 242, 207, .72);
+  border-radius: 2px;
+  background: #b7c896;
+}
+.board-cell.vessel.cell-ship.vertical::after {
+  width: 48%;
+  height: 20%;
+}
+
+/* Portaaviones: cubierta ancha con marcas de pista e isla de mando. */
+.vessel-carrier.cell-ship { --hull-color: #557a68; }
+.vessel-carrier.cell-ship::before {
+  inset-block: 15%;
+  background:
+    linear-gradient(90deg, transparent 46%, rgba(232, 241, 210, .72) 47% 49%, transparent 50%),
+    repeating-linear-gradient(90deg, #6d9477 0 5px, #789d7e 5px 7px);
+}
+.vessel-carrier.cell-ship.vertical::before {
+  inset-inline: 15%;
+  background:
+    linear-gradient(180deg, transparent 46%, rgba(232, 241, 210, .72) 47% 49%, transparent 50%),
+    repeating-linear-gradient(180deg, #6d9477 0 5px, #789d7e 5px 7px);
+}
+.vessel-carrier.segment-2.cell-ship::after {
+  width: 25%; height: 45%; border-color: #e3e7c7; background: #d3ddad;
+  box-shadow: 2px 0 0 rgba(32, 63, 54, .7);
+}
+.vessel-carrier.segment-2.vertical.cell-ship::after { width: 45%; height: 25%; }
+
+/* Acorazado: casco pesado y torretas gemelas. */
+.vessel-battleship.cell-ship { --hull-color: #446d6b; }
+.vessel-battleship.cell-ship::before { background: linear-gradient(180deg, #527d77, #345b59 48%, #527d77); }
+.vessel-battleship.segment-1.cell-ship::after,
+.vessel-battleship.segment-2.cell-ship::after {
+  width: 36%; height: 58%; border-radius: 45%;
+  background: radial-gradient(circle, #d6d7ad 0 20%, #7e9c85 24% 58%, #294b4b 62%);
+}
+.vessel-battleship.segment-1.vertical.cell-ship::after,
+.vessel-battleship.segment-2.vertical.cell-ship::after { width: 58%; height: 36%; }
+
+/* Crucero: casco fino y puente elevado. */
+.vessel-cruiser.cell-ship { --hull-color: #675f83; }
+.vessel-cruiser.cell-ship::before { background: linear-gradient(180deg, #81799b, #554d73 50%, #81799b); }
+.vessel-cruiser.segment-1.cell-ship::after {
+  width: 34%; height: 60%; background: #c1b6cf; border-color: #eee1ef;
+}
+.vessel-cruiser.segment-1.vertical.cell-ship::after { width: 60%; height: 34%; }
+
+/* Submarino: casco ovalado con vela central. */
+.vessel-submarine.cell-ship { --hull-color: #657f91; }
+.vessel-submarine.cell-ship::before {
+  inset-block: 29%; border-radius: 50%;
+  background: linear-gradient(180deg, #8ca2a7, #526f80 50%, #8ca2a7);
+}
+.vessel-submarine.vertical.cell-ship::before { inset-inline: 29%; }
+.vessel-submarine.segment-1.cell-ship::after {
+  width: 30%; height: 68%; background: #bdc9b2; border-color: #e1e6cb;
+}
+.vessel-submarine.segment-1.vertical.cell-ship::after { width: 68%; height: 30%; }
+
+/* Destructor: casco estrecho y puente adelantado. */
+.vessel-destroyer.cell-ship { --hull-color: #a17a4c; }
+.vessel-destroyer.cell-ship::before {
+  inset-block: 31%; background: linear-gradient(180deg, #c59c61, #80603d 50%, #c59c61);
+}
+.vessel-destroyer.vertical.cell-ship::before { inset-inline: 31%; }
+.vessel-destroyer.segment-0.cell-ship::after {
+  width: 28%; height: 60%; background: #e0c58d; border-color: #fff0bd;
+}
+.vessel-destroyer.segment-0.vertical.cell-ship::after { width: 60%; height: 28%; }
+
+/* Agua: onda de sonar; tocado: destello; hundido: casco ennegrecido. */
+.board-cell.cell-miss::before {
+  content: "";
+  position: absolute;
+  inset: 22%;
+  border: 1px solid rgba(125, 225, 238, .62);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(72, 179, 204, .18), inset 0 0 7px rgba(125, 225, 238, .35);
+}
+.board-cell.cell-miss > span { position: relative; z-index: 2; color: #c4f7f5; }
+.board-cell.cell-hit {
+  border-color: #ffc265;
+  background: radial-gradient(circle, #ffe27a 0 9%, #ff9a42 22%, #bd503b 58%, #562f38 100%);
+  box-shadow: inset 0 0 10px #ffdb66, 0 0 8px rgba(255, 119, 54, .6);
+  animation: hit-flash .42s steps(2, end) 2;
+}
+.board-cell.cell-hit::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  background: rgba(255, 241, 157, .28);
+  clip-path: polygon(50% 0, 62% 34%, 100% 20%, 72% 50%, 100% 82%, 61% 67%, 50% 100%, 38% 67%, 0 82%, 28% 50%, 0 20%, 39% 34%);
+}
+.board-cell.cell-hit > span,
+.board-cell.cell-sunk > span { position: relative; z-index: 3; color: #fff8d8; text-shadow: 0 1px 3px #39221d; }
+.board-cell.vessel.cell-hit::after { display: none; }
+.board-cell.cell-sunk {
+  border-color: #ef8173;
+  background:
+    repeating-linear-gradient(135deg, rgba(20, 19, 25, .48) 0 3px, transparent 3px 6px),
+    radial-gradient(circle at 50% 50%, #b14743, #442e38 88%);
+  box-shadow: inset 0 0 10px rgba(255, 119, 74, .3);
+}
+.board-cell.cell-sunk::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed rgba(255, 184, 133, .78);
+  background: linear-gradient(45deg, transparent 44%, rgba(255, 205, 132, .62) 47% 52%, transparent 55%);
+}
+.board-cell.vessel.cell-sunk::after { display: none; }
+
+@keyframes hit-flash {
+  50% { filter: brightness(1.45); }
+}
+.vessel.cell-ship.vertical::before { inset: -2px 20%; }
+.vessel.cell-ship.bow::before { border-radius: 60% 0 0 60%; inset-inline-start: 3px; }
+.vessel.cell-ship.stern::before { border-radius: 0 35% 35% 0; inset-inline-end: 3px; }
+.vessel.cell-ship.vertical.bow::before { border-radius: 60% 60% 0 0; top: 3px; }
+.vessel.cell-ship.vertical.stern::before { border-radius: 0 0 40% 40%; bottom: 3px; }
+
+/* Barcos pixel art completos: cada casilla muestra su fragmento correcto. */
+.board-cell.vessel.cell-ship {
+  border-color: #244b4b;
+  background-color: #0b2932;
+  background-repeat: no-repeat;
+  box-shadow: none;
+}
+.board-cell.vessel.cell-ship > span { font-size: 0; }
+.board-cell.vessel.cell-ship::before,
+.board-cell.vessel.cell-ship::after { display: none; content: none; }
+
+.vessel-carrier.cell-ship { background-image: url('/ships/carrier-horizontal.svg'); background-size: 500% 100%; }
+.vessel-carrier.vertical.cell-ship { background-image: url('/ships/carrier-vertical.svg'); background-size: 100% 500%; }
+.vessel-battleship.cell-ship { background-image: url('/ships/battleship-horizontal.svg'); background-size: 400% 100%; }
+.vessel-battleship.vertical.cell-ship { background-image: url('/ships/battleship-vertical.svg'); background-size: 100% 400%; }
+.vessel-cruiser.cell-ship { background-image: url('/ships/cruiser-horizontal.svg'); background-size: 300% 100%; }
+.vessel-cruiser.vertical.cell-ship { background-image: url('/ships/cruiser-vertical.svg'); background-size: 100% 300%; }
+.vessel-submarine.cell-ship { background-image: url('/ships/submarine-horizontal.svg'); background-size: 300% 100%; }
+.vessel-submarine.vertical.cell-ship { background-image: url('/ships/submarine-vertical.svg'); background-size: 100% 300%; }
+.vessel-destroyer.cell-ship { background-image: url('/ships/destroyer-horizontal.svg'); background-size: 200% 100%; }
+.vessel-destroyer.vertical.cell-ship { background-image: url('/ships/destroyer-vertical.svg'); background-size: 100% 200%; }
+
+/* Segmentos: la posición de fondo mantiene continuo el dibujo del barco. */
+.segment-0.length-5 { background-position: 0 50%; }
+.segment-1.length-5 { background-position: 25% 50%; }
+.segment-2.length-5 { background-position: 50% 50%; }
+.segment-3.length-5 { background-position: 75% 50%; }
+.segment-4.length-5 { background-position: 100% 50%; }
+.segment-0.length-4 { background-position: 0 50%; }
+.segment-1.length-4 { background-position: 33.333% 50%; }
+.segment-2.length-4 { background-position: 66.667% 50%; }
+.segment-3.length-4 { background-position: 100% 50%; }
+.segment-0.length-3 { background-position: 0 50%; }
+.segment-1.length-3 { background-position: 50% 50%; }
+.segment-2.length-3 { background-position: 100% 50%; }
+.segment-0.length-2 { background-position: 0 50%; }
+.segment-1.length-2 { background-position: 100% 50%; }
+
+.vertical.segment-0.length-5 { background-position: 50% 0; }
+.vertical.segment-1.length-5 { background-position: 50% 25%; }
+.vertical.segment-2.length-5 { background-position: 50% 50%; }
+.vertical.segment-3.length-5 { background-position: 50% 75%; }
+.vertical.segment-4.length-5 { background-position: 50% 100%; }
+.vertical.segment-0.length-4 { background-position: 50% 0; }
+.vertical.segment-1.length-4 { background-position: 50% 33.333%; }
+.vertical.segment-2.length-4 { background-position: 50% 66.667%; }
+.vertical.segment-3.length-4 { background-position: 50% 100%; }
+.vertical.segment-0.length-3 { background-position: 50% 0; }
+.vertical.segment-1.length-3 { background-position: 50% 50%; }
+.vertical.segment-2.length-3 { background-position: 50% 100%; }
+.vertical.segment-0.length-2 { background-position: 50% 0; }
+.vertical.segment-1.length-2 { background-position: 50% 100%; }
+
+/* El agua muestra una onda; los impactos conservan el barco y resaltan el daño. */
+.board-cell.cell-miss::before {
+  content: "";
+  position: absolute;
+  inset: 20%;
+  border: 1px solid rgba(151, 238, 244, .8);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(79, 190, 213, .24), inset 0 0 8px rgba(151, 238, 244, .5);
+}
+.board-cell.cell-miss > span { position: relative; z-index: 2; color: #d6ffff; }
+.board-cell.cell-hit {
+  background-color: #b94d35;
+  background-image: radial-gradient(circle, #ffe27a 0 9%, #ff9a42 22%, #bd503b 58%, #562f38 100%);
+  border-color: #ffd16b;
+  box-shadow: inset 0 0 9px #ffdb66, 0 0 8px rgba(255, 119, 54, .62);
+  animation: hit-flash .42s steps(2, end) 2;
+}
+.board-cell.cell-hit::before {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  background: rgba(255, 241, 157, .68);
+  clip-path: polygon(50% 0, 62% 34%, 100% 20%, 72% 50%, 100% 82%, 61% 67%, 50% 100%, 38% 67%, 0 82%, 28% 50%, 0 20%, 39% 34%);
+}
+.board-cell.cell-hit > span,
+.board-cell.cell-sunk > span { position: relative; z-index: 3; color: #fff8d8; text-shadow: 0 1px 3px #39221d; }
+.board-cell.cell-sunk {
+  background-color: #63333a;
+  background-image: repeating-linear-gradient(135deg, rgba(20, 19, 25, .48) 0 3px, transparent 3px 6px), radial-gradient(circle at 50% 50%, #b14743, #442e38 88%);
+  border-color: #ef8173;
+  box-shadow: inset 0 0 10px rgba(255, 119, 74, .38);
+}
+.board-cell.cell-sunk::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed rgba(255, 184, 133, .84);
+  background: linear-gradient(45deg, transparent 44%, rgba(255, 205, 132, .76) 47% 52%, transparent 55%);
+}
+.vessel-carrier.cell-hit, .vessel-carrier.cell-sunk { background-image: url('/ships/carrier-horizontal.svg'); background-size: 500% 100%; }
+.vessel-carrier.vertical.cell-hit, .vessel-carrier.vertical.cell-sunk { background-image: url('/ships/carrier-vertical.svg'); background-size: 100% 500%; }
+.vessel-battleship.cell-hit, .vessel-battleship.cell-sunk { background-image: url('/ships/battleship-horizontal.svg'); background-size: 400% 100%; }
+.vessel-battleship.vertical.cell-hit, .vessel-battleship.vertical.cell-sunk { background-image: url('/ships/battleship-vertical.svg'); background-size: 100% 400%; }
+.vessel-cruiser.cell-hit, .vessel-cruiser.cell-sunk { background-image: url('/ships/cruiser-horizontal.svg'); background-size: 300% 100%; }
+.vessel-cruiser.vertical.cell-hit, .vessel-cruiser.vertical.cell-sunk { background-image: url('/ships/cruiser-vertical.svg'); background-size: 100% 300%; }
+.vessel-submarine.cell-hit, .vessel-submarine.cell-sunk { background-image: url('/ships/submarine-horizontal.svg'); background-size: 300% 100%; }
+.vessel-submarine.vertical.cell-hit, .vessel-submarine.vertical.cell-sunk { background-image: url('/ships/submarine-vertical.svg'); background-size: 100% 300%; }
+.vessel-destroyer.cell-hit, .vessel-destroyer.cell-sunk { background-image: url('/ships/destroyer-horizontal.svg'); background-size: 200% 100%; }
+.vessel-destroyer.vertical.cell-hit, .vessel-destroyer.vertical.cell-sunk { background-image: url('/ships/destroyer-vertical.svg'); background-size: 100% 200%; }
+@keyframes hit-flash { 50% { filter: brightness(1.45); } }
+.vessel.cell-ship.vertical::before { inset: -2px 20%; }
+.vessel.cell-ship.bow::before { border-radius: 60% 0 0 60%; inset-inline-start: 3px; }
+.vessel.cell-ship.stern::before { border-radius: 0 35% 35% 0; inset-inline-end: 3px; }
+.vessel.cell-ship.vertical.bow::before { border-radius: 60% 60% 0 0; top: 3px; }
+.vessel.cell-ship.vertical.stern::before { border-radius: 0 0 40% 40%; bottom: 3px; }
+
+/* Refuerzo para sprites horizontales frente a reglas antiguas de fondo. */
+.board-cell.vessel-carrier.cell-ship:not(.vertical) { background-image: url('/ships/carrier-horizontal.svg') !important; background-size: 500% 100% !important; background-repeat: no-repeat !important; }
+.board-cell.vessel-battleship.cell-ship:not(.vertical) { background-image: url('/ships/battleship-horizontal.svg') !important; background-size: 400% 100% !important; background-repeat: no-repeat !important; }
+.board-cell.vessel-cruiser.cell-ship:not(.vertical) { background-image: url('/ships/cruiser-horizontal.svg') !important; background-size: 300% 100% !important; background-repeat: no-repeat !important; }
+.board-cell.vessel-submarine.cell-ship:not(.vertical) { background-image: url('/ships/submarine-horizontal.svg') !important; background-size: 300% 100% !important; background-repeat: no-repeat !important; }
+.board-cell.vessel-destroyer.cell-ship:not(.vertical) { background-image: url('/ships/destroyer-horizontal.svg') !important; background-size: 200% 100% !important; background-repeat: no-repeat !important; }
+.board-cell.vessel.segment-0.length-5.cell-ship:not(.vertical) { background-position: 0 50% !important; }
+.board-cell.vessel.segment-1.length-5.cell-ship:not(.vertical) { background-position: 25% 50% !important; }
+.board-cell.vessel.segment-2.length-5.cell-ship:not(.vertical) { background-position: 50% 50% !important; }
+.board-cell.vessel.segment-3.length-5.cell-ship:not(.vertical) { background-position: 75% 50% !important; }
+.board-cell.vessel.segment-4.length-5.cell-ship:not(.vertical) { background-position: 100% 50% !important; }
+.board-cell.vessel.segment-0.length-4.cell-ship:not(.vertical) { background-position: 0 50% !important; }
+.board-cell.vessel.segment-1.length-4.cell-ship:not(.vertical) { background-position: 33.333% 50% !important; }
+.board-cell.vessel.segment-2.length-4.cell-ship:not(.vertical) { background-position: 66.667% 50% !important; }
+.board-cell.vessel.segment-3.length-4.cell-ship:not(.vertical) { background-position: 100% 50% !important; }
+.board-cell.vessel.segment-0.length-3.cell-ship:not(.vertical) { background-position: 0 50% !important; }
+.board-cell.vessel.segment-1.length-3.cell-ship:not(.vertical) { background-position: 50% 50% !important; }
+.board-cell.vessel.segment-2.length-3.cell-ship:not(.vertical) { background-position: 100% 50% !important; }
+.board-cell.vessel.segment-0.length-2.cell-ship:not(.vertical) { background-position: 0 50% !important; }
+.board-cell.vessel.segment-1.length-2.cell-ship:not(.vertical) { background-position: 100% 50% !important; }

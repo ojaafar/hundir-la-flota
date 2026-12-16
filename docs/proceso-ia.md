@@ -60,7 +60,7 @@ El usuario indicó sustituir el proyecto de billar por **Hundir la Flota**, reut
 ### 1. Cambios implementados
 - **Lógica autoritativa de disparos y turnos (`server/src/fleetGame.ts`, `server/src/types.ts`):**
   - `buildTurnOrder` genera el orden alterno `A1 -> B1` (1v1) o `A1 -> B1 -> A2 -> B2` (2v2), empezando por el equipo elegido aleatoriamente al crear la partida.
-  - `processShot` valida que la partida no haya terminado, que el autor sea el jugador activo (`socket.id`), que las coordenadas estén dentro del `10x10` y que la casilla no haya sido disparada antes. Actualiza la casilla y cambia el turno tras cada disparo válido (`agua`, `tocado` o `hundido`), o declara la victoria cuando se hunden los 5 barcos rivales.
+  - En la versión inicial de esta fase, `processShot` cambiaba el turno tras cada disparo válido (`agua`, `tocado` o `hundido`). Esa regla se modificó posteriormente; el cambio está registrado al final de esta bitácora.
   - `getPlayerGameView` añade `activePlayerId`, `activePlayerName`, `activeTeam`, `isMyTurn`, `winnerTeam`, `finished` y `lastShot`, manteniendo ocultas las casillas intactas del rival y compartiendo el tablero propio entre compañeros de equipo.
 - **Socket.IO (`server/src/socketHandlers.ts`):**
   - Evento `game:shoot` que solo recibe `{ row, col }` y utiliza `socket.id` para identificar y autorizar al jugador activo.
@@ -144,6 +144,27 @@ El usuario indicó sustituir el proyecto de billar por **Hundir la Flota**, reut
 
 ---
 
+## Mejora posterior: repetir turno tras un acierto
+
+### Petición y decisión
+- Se propuso que el jugador que acierta una casilla de barco pueda disparar de nuevo hasta fallar.
+- Esta regla sustituye la alternancia obligatoria después de cada disparo: `TOCADO` y `HUNDIDO` mantienen al mismo jugador; `AGUA` pasa el turno al siguiente del orden establecido.
+- En 2v2 se mantiene el orden base `A1 -> B1 -> A2 -> B2`; el jugador activo repite si acierta antes de avanzar.
+- El modo contra robot se deja fuera de esta mejora para mantener un alcance pequeño.
+
+### Cambios realizados con ayuda de ChatGPT (Codex)
+- Se modificó `server/src/fleetGame.ts` para que solo los disparos `AGUA` avancen el índice del turno; los aciertos y hundimientos mantienen al jugador activo, salvo que la partida termine.
+- Se actualizaron `server/tests/fleetGame.test.ts` y `server/tests/apiGames.test.ts` para reflejar la regla en las comprobaciones de 1v1, 2v2 y victoria.
+- Se actualizó el texto de ayuda en `client/src/App.tsx`, además de `README.md` y `docs/guion-presentacion.md`.
+
+### Verificación de esta mejora
+- Se intentó ejecutar `npm --prefix server test`, pero Vitest no estaba instalado en la copia (`vitest: not found`).
+- Se intentó `npm ci --prefix server --offline`, pero no pudo completarse porque faltaba en la caché el paquete `ws@8.23.2`. El ZIP no incluye `node_modules` y no se pudieron ejecutar las pruebas ni las compilaciones de esta mejora en este entorno.
+- **Pendiente:** probar manualmente en navegador que el mismo jugador conserva el turno tras `TOCADO` y `HUNDIDO`, y que lo pasa tras `AGUA`.
+- Las pruebas y comprobaciones manuales de fases anteriores se describen en sus apartados; no verifican esta nueva regla.
+
+---
+
 ## Investigaciones personales del estudiante
 
 > Espacios reservados para que el autor añada sus propias notas, búsquedas, pruebas manuales y aprendizajes.
@@ -154,3 +175,15 @@ El usuario indicó sustituir el proyecto de billar por **Hundir la Flota**, reut
   - *(Añadir aquí)*
 - **Pruebas manuales realizadas en navegador:**
   - *(Añadir aquí)*
+
+## Preparación de flotas y diseño naval
+
+Se añadió una fase para colocar o generar los barcos antes de disparar.
+El primer jugador de cada equipo decide y su compañero ve la flota.
+El servidor valida las posiciones, confirma ambos equipos y solo envía al rival
+las coordenadas de los barcos hundidos o revelados al finalizar.
+Se añadió una vista previa y marcas distintas por tipo de barco.
+La instalación de dependencias del servidor recibió un error HTTP 403 para
+`ws@8.23.2`. Queda pendiente comprobar la nueva interfaz en el navegador.
+Se comprobó directamente con Node la colocación manual y aleatoria, los límites
+y solapamientos, los permisos, la privacidad, la doble confirmación y el turno extra.

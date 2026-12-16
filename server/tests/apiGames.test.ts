@@ -92,6 +92,9 @@ describe('API /api/games y estados finales', () => {
     const aShipCells = new Set(
       match.fleets.A.ships.flatMap((s) => s.cells.map((c) => `${c.row},${c.col}`))
     );
+    const bUnavailable = new Set(
+      match.fleets.B.ships.flatMap((s) => s.cells.map((c) => `${c.row},${c.col}`))
+    );
     let wr = 0;
     let wc = 0;
     const nextWater = () => {
@@ -107,10 +110,26 @@ describe('API /api/games y estados finales', () => {
       }
       throw new Error('Sin agua');
     };
+    const nextWaterOnB = () => {
+      for (let row = 0; row < BOARD_SIZE; row++) {
+        for (let col = 0; col < BOARD_SIZE; col++) {
+          const key = `${row},${col}`;
+          if (!bUnavailable.has(key)) {
+            bUnavailable.add(key);
+            return { row, col };
+          }
+        }
+      }
+      throw new Error('Sin agua en el tablero B');
+    };
 
     for (let i = 0; i < allBCells.length; i++) {
       processShot(match, 'pA', allBCells[i].row, allBCells[i].col);
       if (i < allBCells.length - 1) {
+        // A conserva el turno tras acertar; falla para que pueda disparar B.
+        const missA = nextWaterOnB();
+        processShot(match, 'pA', missA.row, missA.col);
+
         const w = nextWater();
         processShot(match, 'pB', w.row, w.col);
       }

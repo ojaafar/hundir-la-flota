@@ -1,12 +1,13 @@
 import { Server, Socket } from 'socket.io';
 import {
   cancelFleetMatch,
-  createFleetMatch,
+  createPlacementMatch,
   getPlayerGameView,
+  prepareFleet,
   processShot
 } from './fleetGame.js';
 import { LobbyManager } from './lobbyManager.js';
-import { ActionResult, FleetMatch, RoomView, ShotActionResult, TeamId } from './types.js';
+import { ActionResult, FleetMatch, PlacementAction, RoomView, ShotActionResult, TeamId } from './types.js';
 
 interface CreateRoomPayload {
   playerName: string;
@@ -99,7 +100,7 @@ export function registerSocketHandlers(
       const result = lobbyManager.startGame(socket.id);
 
       if (result.ok && result.room) {
-        const match = createFleetMatch(result.room.code, result.room.players);
+        const match = createPlacementMatch(result.room.code, result.room.players);
         activeMatchesByRoom.set(result.room.code, match);
         gamesById.set(match.gameId, match);
 
@@ -116,6 +117,18 @@ export function registerSocketHandlers(
         activeMatchesByRoom.delete(result.room.code);
         io.to(result.room.code).emit('room:updated', result.room);
       }
+      callback?.(result);
+    });
+
+    socket.on('game:prepare', (action: PlacementAction, callback?: ShotAckCallback) => {
+      const room = lobbyManager.findRoomByPlayerId(socket.id);
+      const match = room && activeMatchesByRoom.get(room.code);
+      if (!room || !match || room.status !== 'playing') {
+        callback?.({ ok: false, error: 'No hay una partida en preparación.' });
+        return;
+      }
+      const result = prepareFleet(match, socket.id, action);
+      if (result.ok) emitGameViews(io, lobbyManager.toRoomView(room), match);
       callback?.(result);
     });
 

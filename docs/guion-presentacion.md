@@ -12,10 +12,17 @@
 ## 3. Partida en tiempo real y seguridad (1 min 15 s)
 - Al iniciar, el servidor genera un `gameId` único y 5 barcos por equipo (5, 4, 3, 3, 2) en `10x10`.
 - Cada jugador recibe su vista filtrada por Socket.IO: ve su flota y el tablero rival oculto (`unknown`).
-- Demostración en local con dos pestañas: el servidor decide el turno por `socket.id`, alterna tras cada disparo (`agua`, `tocado`, `hundido`) y al terminar revela ambos tableros y habilita la revancha con un nuevo `gameId`.
+- Regla actual: el servidor decide el turno por `socket.id`; al hacer agua pasa al siguiente jugador y, al tocar o hundir, el mismo jugador puede repetir. La prueba manual en dos ordenadores se realizó antes de esta mejora, así que hay que volver a comprobarla en navegador antes de presentarla como verificada. Al terminar se revelan ambos tableros y se habilita la revancha con un nuevo `gameId`.
 - Si alguien se desconecta en partida, se cancela y los demás pueden volver a la sala.
 
 ## 4. Endpoints HTTP, accesibilidad y pruebas (45 s)
 - Mostrar `GET /api/games/:gameId` (sin revelar posiciones ocultas en curso) y `GET /api/games/:gameId/result` (y `404` con ID inexistente).
 - Destacar accesibilidad (navegación por flechas, foco visible, símbolos `■ · X #` y diseño adaptable a móvil).
-- Ejecutar `npm test` para enseñar los 19 tests aprobados en Vitest, diferenciando lo probado en local (2 pestañas en 1v1) de lo pendiente (victoria manual en navegador y prueba entre varios ordenadores).
+- Ejecutar `npm test` y mostrar el resultado real después del cambio de turno extra. La versión anterior tenía 19 tests aprobados en Vitest. Explicar que se probó manualmente el 1v1 entre dos ordenadores de la misma WiFi; queda pendiente la prueba manual 2v2 con cuatro personas y en un móvil real.
+
+## Preparación de flotas
+
+Mostrar un equipo colocando a mano y el otro con **Colocar al azar**.
+Confirmar ambos y explicar que el servidor comprueba los solapamientos
+y mantiene oculta la flota rival. Señalar las letras C y S para distinguir
+el crucero del submarino.

@@ -108,7 +108,7 @@ describe('fleetGame', () => {
     assert.equal(viewAAfterSunk.opponentShipsRemaining, 4);
   });
 
-  it('alterna turnos en 1v1 tras agua, tocado y hundido', () => {
+  it('en 1v1 conserva el turno tras tocado o hundido y lo pasa tras agua', () => {
     const players: Player[] = [
       { id: 'pA', name: 'Ana', team: 'A', isHost: true, isReady: true },
       { id: 'pB', name: 'Luis', team: 'B', isHost: false, isReady: true }
@@ -125,37 +125,46 @@ describe('fleetGame', () => {
     );
 
     // 1. pA dispara a agua -> cambia el turno a pB
-    const waterB = findEmptyCell(bShipCells);
-    const shot1 = processShot(match, 'pA', waterB.row, waterB.col);
+    const firstWaterB = findEmptyCell(bShipCells);
+    const shot1 = processShot(match, 'pA', firstWaterB.row, firstWaterB.col);
     assert.equal(shot1.ok, true);
     assert.equal(shot1.shot?.outcome, 'agua');
     assert.equal(match.turnOrder[match.currentTurnIndex], 'pB');
 
-    // 2. pB dispara a un barco de A (tocado) -> cambia el turno a pA igualmente
+    // 2. pB dispara a un barco de A (tocado) y conserva el turno
     const targetA = match.fleets.A.ships[0].cells[0];
     const shot2 = processShot(match, 'pB', targetA.row, targetA.col);
     assert.equal(shot2.ok, true);
     assert.equal(shot2.shot?.outcome, 'tocado');
-    assert.equal(match.turnOrder[match.currentTurnIndex], 'pA');
-
-    // 3. pA hunde el destructor de B (2 casillas) alternando turnos
-    const destroyerB = match.fleets.B.ships.find((s) => s.id === 'destroyer')!;
-    const shot3 = processShot(match, 'pA', destroyerB.cells[0].row, destroyerB.cells[0].col);
-    assert.equal(shot3.shot?.outcome, 'tocado');
     assert.equal(match.turnOrder[match.currentTurnIndex], 'pB');
 
+    // pB falla y pasa el turno a pA
     const waterA = findEmptyCell(aShipCells);
-    processShot(match, 'pB', waterA.row, waterA.col);
+    const shot3 = processShot(match, 'pB', waterA.row, waterA.col);
+    assert.equal(shot3.shot?.outcome, 'agua');
     assert.equal(match.turnOrder[match.currentTurnIndex], 'pA');
 
-    const shot4 = processShot(match, 'pA', destroyerB.cells[1].row, destroyerB.cells[1].col);
-    assert.equal(shot4.ok, true);
-    assert.equal(shot4.shot?.outcome, 'hundido');
-    assert.equal(shot4.shot?.sunkShipName, 'Destructor');
+    // 3. pA toca el destructor de B y conserva el turno
+    const destroyerB = match.fleets.B.ships.find((s) => s.id === 'destroyer')!;
+    const shot4 = processShot(match, 'pA', destroyerB.cells[0].row, destroyerB.cells[0].col);
+    assert.equal(shot4.shot?.outcome, 'tocado');
+    assert.equal(match.turnOrder[match.currentTurnIndex], 'pA');
+
+    // Hundir el barco también mantiene el turno
+    const shot5 = processShot(match, 'pA', destroyerB.cells[1].row, destroyerB.cells[1].col);
+    assert.equal(shot5.ok, true);
+    assert.equal(shot5.shot?.outcome, 'hundido');
+    assert.equal(shot5.shot?.sunkShipName, 'Destructor');
+    assert.equal(match.turnOrder[match.currentTurnIndex], 'pA');
+
+    // Un nuevo disparo al agua pasa el turno a pB
+    const nextWaterB = findEmptyCell(new Set([...bShipCells, `${firstWaterB.row},${firstWaterB.col}`]));
+    const shot6 = processShot(match, 'pA', nextWaterB.row, nextWaterB.col);
+    assert.equal(shot6.shot?.outcome, 'agua');
     assert.equal(match.turnOrder[match.currentTurnIndex], 'pB');
   });
 
-  it('alterna turnos en 2v2 siguiendo A1 -> B1 -> A2 -> B2 y permite observar a los compañeros', () => {
+  it('en 2v2 conserva el orden base y permite repetir al acertar', () => {
     const players2v2: Player[] = [
       { id: 'A1', name: 'Ana', team: 'A', isHost: true, isReady: true },
       { id: 'B1', name: 'Luis', team: 'B', isHost: false, isReady: true },
@@ -174,17 +183,34 @@ describe('fleetGame', () => {
     assert.equal(getPlayerGameView(match, 'A', 'A1').isMyTurn, true);
     assert.equal(getPlayerGameView(match, 'A', 'A2').isMyTurn, false);
 
-    // Ciclo completo A1 -> B1 -> A2 -> B2 -> A1
-    assert.equal(processShot(match, 'A1', 0, 0).ok, true);
+    const bShipCells = new Set(
+      match.fleets.B.ships.flatMap((s) => s.cells.map((c) => `${c.row},${c.col}`))
+    );
+    const aShipCells = new Set(
+      match.fleets.A.ships.flatMap((s) => s.cells.map((c) => `${c.row},${c.col}`))
+    );
+
+    // A1 acierta: conserva el turno y su compañero A2 no puede disparar.
+    const bTarget = match.fleets.B.ships[0].cells[0];
+    assert.equal(processShot(match, 'A1', bTarget.row, bTarget.col).ok, true);
+    assert.equal(match.turnOrder[match.currentTurnIndex], 'A1');
+    assert.equal(processShot(match, 'A2', 0, 0).ok, false);
+
+    // A1 falla; entonces continúa el orden B1 -> A2 -> B2 -> A1.
+    const a1Water = findEmptyCell(new Set([...bShipCells, `${bTarget.row},${bTarget.col}`]));
+    assert.equal(processShot(match, 'A1', a1Water.row, a1Water.col).ok, true);
     assert.equal(match.turnOrder[match.currentTurnIndex], 'B1');
 
-    assert.equal(processShot(match, 'B1', 0, 0).ok, true);
+    const b1Water = findEmptyCell(aShipCells);
+    assert.equal(processShot(match, 'B1', b1Water.row, b1Water.col).ok, true);
     assert.equal(match.turnOrder[match.currentTurnIndex], 'A2');
 
-    assert.equal(processShot(match, 'A2', 0, 1).ok, true);
+    const a2Water = findEmptyCell(new Set([...bShipCells, `${bTarget.row},${bTarget.col}`, `${a1Water.row},${a1Water.col}`]));
+    assert.equal(processShot(match, 'A2', a2Water.row, a2Water.col).ok, true);
     assert.equal(match.turnOrder[match.currentTurnIndex], 'B2');
 
-    assert.equal(processShot(match, 'B2', 0, 1).ok, true);
+    const b2Water = findEmptyCell(new Set([...aShipCells, `${b1Water.row},${b1Water.col}`]));
+    assert.equal(processShot(match, 'B2', b2Water.row, b2Water.col).ok, true);
     assert.equal(match.turnOrder[match.currentTurnIndex], 'A1');
   });
 
@@ -206,11 +232,25 @@ describe('fleetGame', () => {
     assert.equal(processShot(match, 'pA', 0, 10).ok, false);
     assert.equal(processShot(match, 'pA', 1.5, 2).ok, false);
 
-    // Disparo válido en (0, 0) y rechazo de doble clic inmediato o repetición posterior
-    assert.equal(processShot(match, 'pA', 0, 0).ok, true);
-    assert.equal(processShot(match, 'pA', 0, 0).ok, false); // ya no es su turno
-    assert.equal(processShot(match, 'pB', 0, 0).ok, true); // pB dispara a (0,0) de A
-    assert.equal(processShot(match, 'pA', 0, 0).ok, false); // repetido en (0,0) de B
+    const bShipCells = new Set(
+      match.fleets.B.ships.flatMap((s) => s.cells.map((c) => `${c.row},${c.col}`))
+    );
+    const aShipCells = new Set(
+      match.fleets.A.ships.flatMap((s) => s.cells.map((c) => `${c.row},${c.col}`))
+    );
+
+    // Disparo al agua y rechazo del doble clic: primero fuera de turno.
+    const waterB = findEmptyCell(bShipCells);
+    assert.equal(processShot(match, 'pA', waterB.row, waterB.col).ok, true);
+    assert.equal(processShot(match, 'pA', waterB.row, waterB.col).ok, false);
+
+    const waterA = findEmptyCell(aShipCells);
+    assert.equal(processShot(match, 'pB', waterA.row, waterA.col).ok, true);
+
+    // En el siguiente turno de A, la misma casilla se rechaza por repetida.
+    const repeatedShot = processShot(match, 'pA', waterB.row, waterB.col);
+    assert.equal(repeatedShot.ok, false);
+    assert.match(repeatedShot.error ?? '', /Ya se ha disparado/);
   });
 
   it('declara la victoria al hundir los 5 barcos rivales y rechaza disparos posteriores', () => {
@@ -224,22 +264,19 @@ describe('fleetGame', () => {
     const aShipCells = new Set(
       match.fleets.A.ships.flatMap((s) => s.cells.map((c) => `${c.row},${c.col}`))
     );
-
-    // pB dispara siempre a casillas de agua de A mientras pA hunde toda la flota de B
-    let bWaterRow = 0;
-    let bWaterCol = 0;
-    const nextBWater = () => {
-      while (bWaterRow < BOARD_SIZE) {
-        if (!aShipCells.has(`${bWaterRow},${bWaterCol}`) && !match.fleets.A.shotsReceived[bWaterRow][bWaterCol]) {
-          return { row: bWaterRow, col: bWaterCol };
-        }
-        bWaterCol++;
-        if (bWaterCol >= BOARD_SIZE) {
-          bWaterCol = 0;
-          bWaterRow++;
-        }
-      }
-      throw new Error('Sin agua disponible');
+    const bUnavailable = new Set(
+      match.fleets.B.ships.flatMap((s) => s.cells.map((c) => `${c.row},${c.col}`))
+    );
+    const aUnavailable = new Set(aShipCells);
+    const nextWaterB = () => {
+      const cell = findEmptyCell(bUnavailable);
+      bUnavailable.add(`${cell.row},${cell.col}`);
+      return cell;
+    };
+    const nextWaterA = () => {
+      const cell = findEmptyCell(aUnavailable);
+      aUnavailable.add(`${cell.row},${cell.col}`);
+      return cell;
     };
 
     for (let i = 0; i < allBCells.length; i++) {
@@ -249,9 +286,18 @@ describe('fleetGame', () => {
 
       if (i < allBCells.length - 1) {
         assert.equal(match.finished, false);
-        const water = nextBWater();
-        const resB = processShot(match, 'pB', water.row, water.col);
-        assert.equal(resB.ok, true);
+        // A conserva el turno tras acertar, así que falla para pasarlo a B.
+        const missACell = nextWaterB();
+        const missA = processShot(match, 'pA', missACell.row, missACell.col);
+        assert.equal(missA.ok, true);
+        assert.equal(missA.shot?.outcome, 'agua');
+        assert.equal(match.turnOrder[match.currentTurnIndex], 'pB');
+
+        const missBCell = nextWaterA();
+        const missB = processShot(match, 'pB', missBCell.row, missBCell.col);
+        assert.equal(missB.ok, true);
+        assert.equal(missB.shot?.outcome, 'agua');
+        assert.equal(match.turnOrder[match.currentTurnIndex], 'pA');
       }
     }
 
