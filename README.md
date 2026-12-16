@@ -1,65 +1,94 @@
-# Hundir la Flota (Multijugador)
+# Hundir la Flota
 
-Juego web multijugador de **Hundir la Flota** por equipos (1v1 o 2v2) desarrollado por fases con React, TypeScript, Vite, Node.js, Express y Socket.IO.
+Juego web multijugador por equipos creado para el DevChallenge3. Dos o cuatro jugadores pueden reunirse en una sala y jugar una partida de Hundir la Flota desde sus navegadores.
 
-> Nota: El repositorio conserva el nombre de carpeta `dam-pool` de la fase inicial del proyecto.
+## Funciones
 
-## Arquitectura del proyecto
+- Partidas de **1 contra 1** o **2 contra 2**, con salas y códigos para que se unan los jugadores.
+- Lobby con equipos, anfitrión y confirmación de disponibilidad antes de empezar.
+- Tableros de **10 × 10** y una flota por equipo: portaaviones (5 casillas), acorazado (4), crucero (3), submarino (3) y destructor (2).
+- Preparación de flotas con colocación manual o aleatoria. El servidor valida que los barcos estén dentro del tablero y no se solapen.
+- Comunicación en tiempo real con Socket.IO. El servidor controla los turnos, valida los disparos y mantiene oculta la flota rival durante la partida.
+- Si un disparo toca o hunde un barco, el mismo jugador conserva el turno. Si cae en agua, el turno pasa al siguiente jugador.
+- Al finalizar se muestra el equipo ganador y se revelan los tableros. Los jugadores pueden volver a la sala para una revancha.
+- Endpoints HTTP para consultar el estado y el resultado de cada partida.
+- Interfaz adaptable a pantallas pequeñas, con foco visible, símbolos además de colores y navegación por teclado en el tablero.
 
-- `client/`: aplicación web con React, TypeScript y Vite. Gestiona la conexión Socket.IO, el lobby, los tableros 10x10, los disparos por turno, la revancha y el acceso a los endpoints de estado/resultado.
-- `server/`: servidor Node.js con Express y Socket.IO en TypeScript:
-  - `LobbyManager`: reglas de salas, equipos A y B, anfitrión, preparación, cancelación por desconexión y vuelta a la sala (`returnToLobby`).
-  - `fleetGame`: generación aleatoria de flotas válidas (5 barcos por equipo en 10x10), gestión de `gameId` único por partida, turnos alternos (`A1 → B1` en 1v1, `A1 → B1 → A2 → B2` en 2v2), validación de disparos, revelación final de tableros y vistas públicas para la API.
-  - `app.ts`: endpoints HTTP REST sobre Express.
-- `docs/`: documentación del proceso con IA y guion de presentación.
+## Tecnologías
 
-## Persistencia en memoria
+- **Cliente:** React, TypeScript y Vite.
+- **Servidor:** Node.js, TypeScript y Express.
+- **Comunicación en tiempo real:** Socket.IO.
+- **Pruebas automatizadas:** Vitest.
+- **Control de versiones:** Git.
 
-Todas las salas y partidas (`gamesById`) se almacenan **en memoria** en el servidor Node.js. Reiniciar el servidor elimina las salas y el historial de partidas consultables por API.
+## Requisitos
+
+- Node.js y npm instalados.
+- Una terminal abierta en la carpeta raíz del proyecto, donde está este `README.md` y el `package.json` principal.
+
+## Instalación y ejecución local
+
+Desde la carpeta raíz del proyecto, instala las dependencias:
+
+```bash
+npm ci --prefix server
+npm ci --prefix client
+```
+
+Abre dos terminales, ambas en la carpeta raíz. En la primera inicia el servidor:
+
+```bash
+npm run dev:server
+```
+
+En la segunda inicia el cliente:
+
+```bash
+npm run dev:client
+```
+
+Abre <http://localhost:5173> en dos o cuatro pestañas del navegador para probar una partida local. Un jugador crea la sala y comparte su código; los demás se unen con ese código. Para iniciar, los equipos deben estar equilibrados y todos los jugadores deben estar preparados.
+
+### Jugar desde otro ordenador en la misma red Wi-Fi
+
+1. Deja el servidor y el cliente funcionando en el ordenador anfitrión.
+2. En ese ordenador, abre PowerShell y ejecuta `ipconfig`. Anota la dirección IPv4.
+3. En el otro ordenador, conectado a la misma Wi-Fi, abre `http://DIRECCION-IP:5173` en el navegador; por ejemplo, `http://192.168.1.35:5173`.
+4. Si no carga, revisa que el firewall del anfitrión permita las conexiones necesarias.
+
+## Cómo se juega
+
+1. Un jugador crea una sala y los demás se unen con el código.
+2. Los jugadores eligen equipo y marcan que están preparados. El anfitrión inicia una partida 1 contra 1 o 2 contra 2.
+3. El primer jugador de cada equipo prepara la flota de su equipo. Puede colocar cada barco manualmente eligiendo barco y orientación y seleccionando una casilla, o pedir que se coloque al azar. Después confirma la flota.
+4. Cuando ambos equipos confirman, empieza la partida. En su turno, el jugador activo dispara a una casilla del tablero rival.
+5. Un acierto permite repetir turno; un disparo al agua lo pasa al siguiente jugador. Gana el equipo que hunde todos los barcos del rival.
+6. Al terminar, se muestran el resultado y los tableros revelados. Se puede volver a la sala para jugar otra partida.
 
 ## Endpoints HTTP
 
-- `GET /api/games/:gameId`: devuelve participantes, equipos, estado (`playing`, `finished`, `cancelled`), turno actual y barcos restantes por equipo. **No** revela posiciones ocultas de barcos durante una partida en curso. Devuelve `404` si el `gameId` no existe.
-- `GET /api/games/:gameId/result`: devuelve si la partida está en curso (`playing`), finalizada (`finished`) o cancelada (`cancelled`), junto con `winnerTeam`, `winners` (participantes del equipo ganador) o `cancelReason`. Devuelve `404` si el `gameId` no existe.
+El servidor ofrece estos endpoints. Sustituye `GAME_ID` por el identificador que muestra la partida:
 
-## Cómo arrancar el proyecto
+- `GET /api/games/GAME_ID`: devuelve el estado, los participantes, los equipos, el turno activo y los barcos que quedan. No revela la posición de barcos rivales intactos mientras la partida está en curso.
+- `GET /api/games/GAME_ID/result`: devuelve el estado y, si la partida ha terminado, el equipo ganador y sus jugadores. También informa si se canceló.
 
-Abre dos terminales en la carpeta raíz `dam-pool`:
+Los estados de una partida son `placing`, `playing`, `finished` y `cancelled`. Ambos endpoints devuelven `404` si el identificador no existe.
 
-1. **Terminal 1 (Servidor en puerto 3001):**
-   ```bash
-   npm run dev:server
-   ```
-2. **Terminal 2 (Cliente Vite en puerto 5173):**
-   ```bash
-   npm run dev:client
-   ```
+Las partidas se guardan en memoria en el servidor. Si se reinicia el servidor, desaparecen las salas y el historial de partidas.
 
-Abre `http://localhost:5173` en dos pestañas del navegador para probar una partida 1v1 en local.
+## Pruebas y compilación
 
-## Cómo probar desde otro ordenador en la misma WiFi
-
-1. Arranca el servidor y el cliente en el ordenador anfitrión:
-   ```bash
-   npm run dev:server
-   npm run dev:client
-   ```
-   Tanto Vite (`host: true` en puerto `5173`) como Express/Socket.IO (`0.0.0.0` en puerto `3001`) aceptan conexiones desde la red local.
-2. Averigua la IP local del ordenador anfitrión en Windows ejecutando `ipconfig` (busca **Dirección IPv4**, por ejemplo `192.168.1.35`).
-3. En el **segundo ordenador** (conectado a la misma WiFi), abre en el navegador:
-   ```text
-   http://<IP-DEL-ORDENADOR-ANFITRION>:5173
-   ```
-   (Por ejemplo: `http://192.168.1.35:5173`). El cliente de Socket.IO se conectará automáticamente a ese mismo host y Vite reenviará `/socket.io` y `/api` al servidor en el puerto `3001`.
-4. Si el segundo ordenador no puede cargar la página, comprueba que el Firewall de Windows del ordenador anfitrión permite el tráfico entrante en el puerto TCP `5173` (y `3001` si se consulta directamente).
-
-## Pruebas automatizadas y estado de verificación
+Desde la carpeta raíz:
 
 ```bash
 npm test
+npm run build
 ```
 
-- **Probado con tests automatizados (Vitest):** 19 tests en 3 archivos (`lobbyManager.test.ts`, `fleetGame.test.ts`, `apiGames.test.ts`) cubriendo lobby, generación de flotas, filtrado de posiciones ocultas, turnos 1v1 y 2v2, impactos, hundimientos, disparos inválidos, victoria, endpoints `/api/games/:gameId` y `/result`, 404, cancelación por desconexión y `gameId` distinto en revancha.
-- **Probado manualmente en local (2 pestañas):** partida 1v1 con disparo sincronizado, submarino hundido y cambio de turno.
-- **Pendiente de comprobación manual:** completar una partida hasta la victoria y revancha en navegador, revisar los endpoints desde el navegador, comprobar el diseño en un dispositivo móvil real y probar desde varios ordenadores.
+La primera orden ejecuta las pruebas automatizadas del servidor; la segunda compila servidor y cliente.
+
+## Comprobación manual
+
+Se comprobó en el navegador la colocación manual y aleatoria de los barcos, la confirmación de las dos flotas, la repetición del turno después de un acierto, el cambio de turno después de un disparo al agua, el final de partida y la revancha.
 
